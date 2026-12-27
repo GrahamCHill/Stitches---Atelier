@@ -35,6 +35,8 @@ def cloth(obj):
 
 
 def editable(ctx,obj):
+    if obj and obj.get('stitch_motion'):
+        raise ValueError("Use the animated closure controls on the garment")
     mod=cloth(obj)
     if not mod:
         raise ValueError("Select the live cloth garment or return to its editable source")
@@ -125,6 +127,8 @@ def protect_edges(obj):
         return
     group=obj.vertex_groups.get(name)
     ids={i for kind in (BUTTON,ZIP) for pair in existing(obj,kind) for i in pair}
+    if obj.get('stitch_motion'):
+        ids.update(i for p in pairs(obj) for i in p)
     if group:
         group.remove(list(range(len(obj.data.vertices))))
     if ids:
@@ -449,6 +453,13 @@ class STITCH_PT_closure(bpy.types.Panel):
             button(ui,'MARK','Mark button or zip opening')
             return
         ui.enabled=ctx.mode=='OBJECT'
+        from .motion import draw
+        draw(ui,ctx.object)
+        if ctx.object and ctx.object.get('stitch_motion'):
+            row=ui.row(align=True)
+            button(row,'RIGID','Attach rigid')
+            button(row,'FLEX','Attach flexible')
+            return
         ui.label(text="Change closures at cache start")
         ui.prop(s,'force')
         ui.label(text="Select garment or one button")

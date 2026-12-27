@@ -1,7 +1,7 @@
 import sys,bpy,os,zipfile,tempfile,importlib
 from pathlib import Path
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
-    with zipfile.ZipFile("stitch_studio-3.2.0.zip") as z:
+    with zipfile.ZipFile("stitch_studio-3.3.0.zip") as z:
         z.extractall(Path(folder)/'stitch_studio')
     sys.path.insert(0,folder)
     package=importlib.import_module("stitch_studio")

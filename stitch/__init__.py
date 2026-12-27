@@ -6,7 +6,7 @@ from mathutils import Vector
 
 
 from .patterns import extend, SLEEVES
-from . import tools, accessories, atelier, trim, closures
+from . import tools, accessories, atelier, trim, closures, motion, game_export
 
 CUTS = [
     ("TOP", "Tank top", ""), ("CROP", "V-neck crop", ""),
@@ -20,6 +20,10 @@ SKIRTS = {'SKIRT', 'FLUTE', 'BIAS'}
 
 
 class StitchSettings(bpy.types.PropertyGroup):
+    engine_format: EnumProperty(name="Format",items=[('GLB','glTF binary (.glb)',''),('FBX','FBX',''),('OBJ','Wavefront OBJ','')])
+    engine_clip: bpy.props.BoolProperty(name="Bake morph animation",default=False)
+    engine_step: IntProperty(name="Sample every N frames",default=3,min=1,max=120)
+    engine_separate: bpy.props.BoolProperty(name="Separate file per garment",default=True)
     fabric: bpy.props.FloatVectorProperty(name="Fabric",subtype='COLOR',size=3,min=0,max=1,default=(.07,.13,.17))
     hem: FloatProperty(name="Binding (mm)",default=18,min=3,max=45)
     spacing: FloatProperty(name="Spacing (mm)", default=20, min=3, max=100)
@@ -377,7 +381,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-classes = closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+classes = game_export.classes + (motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

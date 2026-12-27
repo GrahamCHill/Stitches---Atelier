@@ -1,17 +1,36 @@
-# Stitch Studio 3.2 · Cloth closures
+# Stitch Studio 3.3 · Animated closures and game export
 
-Install **stitch_studio-3.2.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+Install **stitch_studio-3.3.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+
+![Keyframed cloth playback](Motion.gif)
+
+## Animate an opening
+
+Open **Motion.blend** and play from frame 1 through 85. Select the teal jacket for zip travel or the rust jacket for six separate button channels. The static A-pose mannequins use the body group of the [CC0 MakeHuman base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), adapted for the demo. The source and credits are in mannequin.obj.
+
+1. Start at the first unbaked cache frame. Use an open preset or mark two equally sampled boundary chains on a pinned Cloth mesh. The rest gap determines the open width. Aim for 5–8 cm. Save a copy before converting. Use Undo or the saved original to return to spring closures.
+2. In **Stitch → Cloth closures**, choose **Rig zip** after setting the tape and direction, or fit a functional button row and choose **Rig buttons**. Conversion rebuilds zip hardware and replaces the opening springs with animated pin targets. Use one closure type per garment.
+3. Set a value from 0 (open) to 100 (closed). Click the key icon for one channel or **Key all closures** for the row. Move to another frame, change the value and insert another key. Adjust timing in the Graph Editor. Replay from the start after edits.
+4. The pinned edge follows shape keys while Blender Cloth simulates the surrounding panels. Even in the open state, the edges are guided toward their rest positions. The pull travels along the prescribed seam. Check fit on moving characters and avoid changing topology after binding.
+
+## Game export
+
+Select the garment meshes and open **Stitch → Game export**. Choose the folder and format. Visible mesh children are included. Turn off **Separate file per garment** and select the character too for a combined scene. Existing files get a numbered suffix.
+
+- **GLB** and **FBX** save the current evaluated pose or bake the scene range as animated morph targets. Keep topology and vertex order fixed. The sample step trades motion detail for file size. The limit is 250 samples. **Runway.glb** and **Runway.fbx** use every fourth frame plus the end. The demo has a single synchronized GLB clip.
+- **OBJ** exports a triangulated snapshot with a material library. For animated assets try FBX in Unity or Unreal with blend shapes or morph targets enabled, or GLB in Godot. In raylib verify morph support in your loader or use a snapshot. SDL2 and SDL3 projects need a 3D asset loader and renderer with morph playback for the clip.
+- This exports evaluated geometry. It does not transfer live Blender physics, armatures, pin controls or shader graphs. Atelier materials use base colors. Bake textures separately for woven details. Check import scale, winding and animation support in your target engine. Tests cover Blender export and reimport.
 
 ![Two live jackets at frame 12](Closures.png)
 
-## Try the closures
+## Fixed sewing-spring closures
 
 Open **Closures.blend** and play from frame 1 to 12. Return to frame 1, select a button on the left jacket and click **Cloth closures → Unfasten**. Play again. Select the entire jacket to toggle the row. On the green jacket change **Zipped** and click **Fit / update zip** before playback.
 
 1. Draft and sew a jacket or open-front garment. A narrow gap (1–2 cm) helps keep button rows facing forward. On custom meshes with Cloth, select two separate open boundary chains in Edit Mode and click **Mark button or zip opening**. Align the edges before fitting. Similar vertex spacing works best.
 2. Choose **Buttons, cuffs & ties → On selected garment** with **Fasten across opening** enabled. Buttons and press studs join the nearest pair of edge vertices with a sewing spring. Fastening a row also attaches its hardware. Unfasten before deleting buttons.
 3. For a zip, release the button row first. Choose the percentage, direction, tooth spacing, tape width and metal. Updating replaces the generated tape and pull. Closure rounds to whole vertex pairs. Use **Remove zip** before changing the opening. Keep the base topology unchanged while attachments are in use.
-4. Change closures at the first frame of an unbaked Cloth cache. Blender uses a shared sewing force limit for all seams on the garment. Stitch restores the original settings after the last closure is released. The slider indicates the chosen closure point. You cannot animate the percentage during playback. Teeth and buttons are visual hardware, with springs holding the actual cloth.
+4. Change fixed springs at the first frame of an unbaked Cloth cache. Blender uses a shared sewing force limit for all seams on the garment. Stitch restores the original settings after the last closure is released. Use **Rig zip** or **Rig buttons** for keyframes.
 5. **Follow cloth** attaches placed trim and fitted belts on live garments. For existing accessories, position them first, select them and select the live garment last. **Attach rigid** tracks a triangle for hard pieces. **Attach flexible** uses Surface Deform for mesh strips and ties, falling back to rigid if binding fails. Check clearance at tight folds. These attachments follow the surface without independent swinging or collision. Keep the target at base resolution when binding. Atelier skips subdivision and thickness on targets with flexible attachments to preserve the binding.
 
 Atelier's **Knit cuffs and jacket hem** controls the width of ribbed shading on preset long sleeves and hoodie or jacket waistbands. Set it to zero to disable it.
