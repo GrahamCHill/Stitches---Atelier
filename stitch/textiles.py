@@ -103,11 +103,22 @@ def cotton(s):
     stitching=mathnode('LESS_THAN',stitching,.75,-2010,-210)
     thread=mathnode('MULTIPLY',stitching,mathnode('LESS_THAN',profile,.23,-1230,70),-1020,70)
     if not s.stitches:thread=0
+    if s.knit_band:
+        dist=attr('atelier_band',-2750,-1150)
+        zone=mathnode('LESS_THAN',dist,s.knit_band*.001,-2540,-1150)
+        phase=mathnode('MULTIPLY',attr('atelier_wale',-2720,-1390),6283.1853/s.rib_pitch,-2460,-1390)
+        relief=mathnode('SINE',phase,0,-2220,-1390)
+        relief=mathnode('MULTIPLY',relief,zone,-1980,-1390)
+        shade=colorramp(relief,[(0,(.54,)*3),(1,(.91,)*3)],-1700,-1350)
+        base=mix(zone,base,shade,-375,880,'MULTIPLY')
     setv(bs.inputs['Base Color'],mix(thread,base,(*s.thread,1),-220,470))
     rib=mathnode('SINE',mathnode('MULTIPLY',wale,6283.1853/s.rib_pitch,-2100,-540),0,-1860,-540)
     rib=mathnode('MULTIPLY',rib,mathnode('LESS_THAN',edge,.64,-1860,-760),-1560,-680)
     rib=mathnode('MULTIPLY',rib,neck,-1320,-810)
     normal=bump(grain,.0014,s.texture,-880,-420)
+    if s.knit_band:
+        normal=bump(relief,.00032,.8,-900,-1140,normal)
+        normal=bump(zone,.001,.8,-660,-1140,normal)
     normal=bump(rib,.00019,.6 if s.rib else 0,-640,-620,normal)
     normal=bump(profile,.0018,.94 if s.stitches else 0,-600,-170,normal)
     setv(bs.inputs['Normal'],bump(thread,.00038,.84,-300,-190,normal))
@@ -115,14 +126,26 @@ def cotton(s):
     return m
 
 
-def prepare(mesh):
+def prepare(mesh,obj=None):
     seam_distance(mesh)
     grain=mesh.attributes.get("stitch_grain")
     if grain is None:
         grain=mesh.attributes.get("pattern_xy")
     xyz=[tuple(d.vector) for d in grain.data] if grain else [tuple(v.co) for v in mesh.vertices]
     top=max(p[2] for p in xyz)
+    band=[1.]*len(xyz)
+    layout=mesh.attributes.get('stitch_layout')
+    if obj and layout and 'panels' not in obj:
+        coords=[tuple(d.vector) for d in layout.data]
+        bottom=min((p[2] for p,(_,_,part) in zip(xyz,coords) if abs(part)<=1),default=0)
+        length=obj.get('sleeve_length',0)
+        for i,(u,_,part) in enumerate(coords):
+            if part in (3,4) and length>.36:
+                band[i]=(1-u)*length
+            elif abs(part)<=1 and obj.get('cut') in {'JACKET','HOODIE'}:
+                band[i]=xyz[i][2]-bottom
     values={
+        'band':band,
         'course':[p[2] for p in xyz],
         'wale':[p[0] for p in xyz],
         'neck':[float(p[2]>top-.13) for p in xyz],

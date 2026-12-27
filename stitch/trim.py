@@ -249,6 +249,8 @@ class STITCH_OT_trim(bpy.types.Operator):
     bl_options={'REGISTER','UNDO'}
 
     def execute(self,ctx):
+        from . import closures
+        settings=ctx.scene.stitch_closures
         s=ctx.scene.stitch_trim
         src=ctx.object if s.placement=='GARMENT' else None
         if s.placement=='GARMENT' and (not src or src.type!='MESH'):
@@ -256,6 +258,13 @@ class STITCH_OT_trim(bpy.types.Operator):
             return {'CANCELLED'}
         try:
             targets=list(placements(ctx,src,s))
+            functional=bool(src and closures.cloth(src) and s.kind in {'BUTTON','SNAP'}
+                            and settings.fasten and (src.get('split') or src.get('stitch_opening') or src.get('cut')=='JACKET'))
+            if functional:
+                links=closures.button_links(src,[p for p,_,_ in targets])
+                if len(set(links))!=len(links):
+                    raise ValueError("Use wider button spacing or increase panel density")
+                closures.springs(ctx,src,closures.BUTTON,closures.existing(src,closures.BUTTON)+links)
         except ValueError as exc:
             self.report({'ERROR'},str(exc))
             return {'CANCELLED'}
@@ -263,7 +272,8 @@ class STITCH_OT_trim(bpy.types.Operator):
         materials=[('Silk',s.cloth,0,.48),('Hardware',metal,.89,.24),
                    ('Enamel',s.enamel,.15,.28),('Cord',s.yarn,0,.71),('Inset',(.006,.004,.003),0,.9)]
         first=None
-        for pos,normal,depth in targets:
+        made=[]
+        for i,(pos,normal,depth) in enumerate(targets):
             if not first:
                 b=geometry(s)
                 if depth:
@@ -313,6 +323,15 @@ class STITCH_OT_trim(bpy.types.Operator):
             ob.parent=src
             ob.location=pos
             ob.rotation_euler=OUT.rotation_difference(normal).to_euler()
+            made.append(ob)
+            if functional:
+                ob['stitch_pair']=list(links[i])
+                ob['fastened']=True
+        if src and (functional or (settings.follow and closures.cloth(src))):
+            for ob in made:
+                mode=closures.bind(ctx,ob,src,s.kind in {'TIE','CORD','RIBBON','BOLO'})
+                if mode=='RIGID' and s.kind in {'TIE','CORD','RIBBON','BOLO'}:
+                    self.report({'WARNING'},"Surface binding unavailable. Used a rigid cloth anchor")
         activate(ctx,first)
         self.report({'INFO'},f"Created {len(targets)} editable piece(s)")
         return {'FINISHED'}
@@ -333,6 +352,10 @@ class STITCH_PT_trim(bpy.types.Panel):
             for k in keys.split():
                 ui.prop(s,k)
         fields('kind placement')
+        if s.placement=='GARMENT':
+            ui.prop(ctx.scene.stitch_closures,'follow')
+            if s.kind in {'BUTTON','SNAP'}:
+                ui.prop(ctx.scene.stitch_closures,'fasten')
         if s.kind in {'BUTTON','SNAP','CUFF'}:
             fields('diameter enamel')
         if s.kind=='BUTTON':

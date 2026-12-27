@@ -266,7 +266,7 @@ class Builder:
         bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
         bm.to_mesh(mesh)
         bm.free()
-        ob['accessory']=self.s.kind
+        ob['accessory']=getattr(self.s,'kind','ZIP')
         if guide:
             ob['guide']=guide
             ob['guide_length_cm']=route(guide).length*100
@@ -388,6 +388,7 @@ class STITCH_OT_accessory(bpy.types.Operator):
                 s.path=ctx.object
                 return {'FINISHED'}
             if self.action=='FIT':
+                garment=ctx.object
                 guide=fit_waist(ctx,s)
             else:
                 guide=new_path(ctx,s) if self.action in {'GUIDE','CREATE'} else s.path
@@ -397,6 +398,11 @@ class STITCH_OT_accessory(bpy.types.Operator):
                 b=Builder(s)
                 (belt if s.kind=='BELT' else jewelry)(b,path,s.width/1000)
                 result=b.build(ctx,guide)
+                if self.action=='FIT' and ctx.scene.stitch_closures.follow:
+                    from . import closures
+                    if closures.cloth(garment):
+                        if closures.bind(ctx,result,garment,True)=='RIGID':
+                            self.report({'WARNING'},"Could not bend the belt. Used a rigid cloth anchor")
                 self.report({'INFO'},f"{path.length*100:.1f} cm, {len(result.data.vertices):,} vertices")
         except ValueError as error:
             self.report({'ERROR'},str(error))
@@ -439,6 +445,7 @@ class STITCH_PT_accessories(bpy.types.Panel):
         if s.kind=='BELT':
             ui.label(text="Place cursor inside waist")
             ui.prop(s,'clearance')
+            ui.prop(ctx.scene.stitch_closures,'follow')
             ui.operator("stitch.accessory",text="Fit belt to selected mesh").action='FIT'
         box=ui.box()
         box.label(text="Custom paths")

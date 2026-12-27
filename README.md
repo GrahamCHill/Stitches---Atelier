@@ -1,6 +1,20 @@
-# Stitch Studio 3.1 · Tailoring
+# Stitch Studio 3.2 · Cloth closures
 
-Install **stitch_studio-3.1.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Save a copy before working on an existing character.
+Install **stitch_studio-3.2.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+
+![Two live jackets at frame 12](Closures.png)
+
+## Try the closures
+
+Open **Closures.blend** and play from frame 1 to 12. Return to frame 1, select a button on the left jacket and click **Cloth closures → Unfasten**. Play again. Select the entire jacket to toggle the row. On the green jacket change **Zipped** and click **Fit / update zip** before playback.
+
+1. Draft and sew a jacket or open-front garment. A narrow gap (1–2 cm) helps keep button rows facing forward. On custom meshes with Cloth, select two separate open boundary chains in Edit Mode and click **Mark button or zip opening**. Align the edges before fitting. Similar vertex spacing works best.
+2. Choose **Buttons, cuffs & ties → On selected garment** with **Fasten across opening** enabled. Buttons and press studs join the nearest pair of edge vertices with a sewing spring. Fastening a row also attaches its hardware. Unfasten before deleting buttons.
+3. For a zip, release the button row first. Choose the percentage, direction, tooth spacing, tape width and metal. Updating replaces the generated tape and pull. Closure rounds to whole vertex pairs. Use **Remove zip** before changing the opening. Keep the base topology unchanged while attachments are in use.
+4. Change closures at the first frame of an unbaked Cloth cache. Blender uses a shared sewing force limit for all seams on the garment. Stitch restores the original settings after the last closure is released. The slider indicates the chosen closure point. You cannot animate the percentage during playback. Teeth and buttons are visual hardware, with springs holding the actual cloth.
+5. **Follow cloth** attaches placed trim and fitted belts on live garments. For existing accessories, position them first, select them and select the live garment last. **Attach rigid** tracks a triangle for hard pieces. **Attach flexible** uses Surface Deform for mesh strips and ties, falling back to rigid if binding fails. Check clearance at tight folds. These attachments follow the surface without independent swinging or collision. Keep the target at base resolution when binding. Atelier skips subdivision and thickness on targets with flexible attachments to preserve the binding.
+
+Atelier's **Knit cuffs and jacket hem** controls the width of ribbed shading on preset long sleeves and hoodie or jacket waistbands. Set it to zero to disable it.
 
 ## Tailoring
 
@@ -12,12 +26,12 @@ Open **Tailoring.blend** for the new hoodie, open jacket, three dress blocks and
 
 ## Buttons, cuffs & ties
 
-Open the panel of that name in the Stitch sidebar. Choose At cursor for standalone pieces or On selected garment to parent the detail to the active mesh. Add details after draping. Select the garment again before placing the next piece. Horizontal, Forward and Raise adjust placement in millimeters. Use object transforms to refine individual pieces. Select the garment and Create studio scene to include its visible child objects.
+Open the panel of that name in the Stitch sidebar. Choose At cursor for standalone pieces or On selected garment to parent the detail to the active mesh. Add live details before playback, or add static trim after draping. Select the garment again before placing the next piece. Horizontal, Forward and Raise adjust placement in millimeters. Use object transforms to refine individual pieces. Select the garment and Create studio scene to include its visible child objects.
 
 - **Sewn button and press stud** support rows. Choose diameter, count and spacing. Below shoulder is measured down from shoulder height. Automatic uses the right edge of an open preset, or the center of a closed garment. Use Left or Right with From edge for an offset row. For custom panels, place from local center using the offsets. If a ray misses the garment, shorten the row or adjust its height. Button holes are modeled dark insets with visible thread.
 - **Cufflinks** are a matched pair with round or rounded square faces. On generated sleeves they use the cuff region. Use cursor placement for hand-drawn cuffs.
 - **Necktie, bow tie, ribbon bow and bolo tie** include optional diagonal stripes. The necktie supports a tie bar. Set blade width, length, bow width, tails or cord length depending on the design. A separate tie bar and hood drawcords are available as well.
-- The details are independently editable mesh props, with no automatic fastening, cloth constraints or skeletal weights. Garment placement assumes a centered, upright garment facing local −Y. Check intersections on layered and asymmetrical designs, particularly ties spanning deep openings. Select accessories explicitly for game export.
+- The details are independently editable mesh props without skeletal weights. Garment placement assumes a centered, upright garment facing local −Y. Check intersections on layered and asymmetrical designs, particularly ties spanning deep openings. Select accessories explicitly for game export. Blender cloth bindings require separate setup in the game engine.
 
 ## Try the collection
 
@@ -42,7 +56,7 @@ For game assets, keep the simulation cage separate from the presentation surface
 Open Accessories.blend to inspect the mesh examples. Use the Outliner to reveal their path objects. The gallery is arranged for display and moving a mesh does not move its path automatically.
 
 - **Create at cursor** adds an editable Bézier guide and a separate UV-mapped mesh. Choose belt, chain necklace, beads, bracelet, ring or hoop. Length is approximate circumference in cm. Width is in mm. For rings, circumference follows the center of the band. Pendant tilt goes from hanging to flat. The necklace drop must be less than half the circumference.
-- **Fit belt to selected mesh** samples a horizontal band on the evaluated surface. Place the 3D cursor inside the waist at buckle height. Select the body or garment, adjust clearance and click Fit. The first surface along each ray controls the fit. Inspect layered outfits, narrow openings and off-center poses. Use a smooth contour with no tight corners. The buckle, keeper and eyelet details are decorative geometry. The belt is a static prop.
+- **Fit belt to selected mesh** samples a horizontal band on the evaluated surface. Place the 3D cursor inside the waist at buckle height. Select the body or garment, adjust clearance and click Fit. The first surface along each ray controls the fit. Inspect layered outfits, narrow openings and off-center poses. Use a smooth contour with no tight corners. The buckle, keeper and eyelet details are decorative geometry. Enable Follow cloth to bind the belt to a live garment.
 - **New guide** creates just the path. Move its points and handles in Edit Mode. Return to Object Mode and choose **Build copy on guide**. To use an existing single-spline Bézier or Poly curve select it and click **Use selected**. The first point locates the buckle or pendant. The guide determines size for these copies. The previous mesh stays in place, so hide it before comparing iterations. Changes are applied on rebuild. Guide tilt and radius attributes are ignored.
 - **Wire sides** controls round tube detail. Lower it and disable stitches or the stone for cheaper exports. Completed meshes have individual components that you can select with L in Edit Mode. This geometry is for rendered and game props, not manufacturing or mechanical chain simulation.
 

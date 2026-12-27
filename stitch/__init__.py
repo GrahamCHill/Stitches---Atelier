@@ -6,7 +6,7 @@ from mathutils import Vector
 
 
 from .patterns import extend, SLEEVES
-from . import tools, accessories, atelier, trim
+from . import tools, accessories, atelier, trim, closures
 
 CUTS = [
     ("TOP", "Tank top", ""), ("CROP", "V-neck crop", ""),
@@ -377,7 +377,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-classes = atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+classes = closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 
@@ -388,10 +388,12 @@ def register():
     bpy.types.Scene.stitch = PointerProperty(type=StitchSettings)
     bpy.types.Scene.atelier = PointerProperty(type=atelier.AtelierSettings)
     bpy.types.Scene.stitch_trim = PointerProperty(type=trim.TrimSettings)
+    bpy.types.Scene.stitch_closures = PointerProperty(type=closures.ClosureSettings)
     bpy.types.Scene.stitch_accessory = PointerProperty(type=accessories.AccessorySettings)
 
 
 def unregister():
+    del bpy.types.Scene.stitch_closures
     del bpy.types.Scene.stitch_trim
     del bpy.types.Scene.atelier
     del bpy.types.Scene.stitch_accessory

@@ -130,6 +130,8 @@ def support(obj,s,pts):
     mesh=obj.data
     layout=mesh.attributes.get("stitch_layout")
     marked=obj.vertex_groups.get("Front support")
+    tags=mesh.attributes.get("stitch_fastener")
+    closed=bool(tags and any(d.value for d in tags.data))
     if marked:
         # Blend into neighbouring fabric over a short falloff, excluding sewing springs.
         weights=[max((g.weight for g in v.groups if g.group==marked.index),default=0.) for v in mesh.vertices]
@@ -157,7 +159,7 @@ def support(obj,s,pts):
             p.xyz=p.lerp(v.co,weight)
         elif part==5:
             p.xyz=p.lerp(v.co,.67*s.hood_roll)
-        elif part==-1 and obj.get('split',cut=='JACKET'):
+        elif not closed and part==-1 and obj.get('split',cut=='JACKET'):
             side=-1 if v.co.x<0 else 1
             w=s.support*(1-a)**3
             p.x=p.x*(1-w)+v.co.x*w

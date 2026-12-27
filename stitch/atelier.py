@@ -25,6 +25,7 @@ class AtelierSettings(bpy.types.PropertyGroup):
     stitches: BoolProperty(name="Double stitching",default=True)
     thread: color("Thread",(.079,.106,.128))
     binding: FloatProperty(name="Binding (mm)",default=23,min=2,max=70)
+    knit_band: FloatProperty(name="Knit cuffs and jacket hem (mm)",default=48,min=0,max=95)
     pitch: FloatProperty(name="Stitch length (mm)",default=3.17,min=.5,max=12)
     rib: BoolProperty(name="Ribbed top edge",default=True)
     rib_pitch: FloatProperty(name="Rib spacing (mm)",default=1.82,min=.5,max=10)
@@ -71,7 +72,7 @@ class AtelierSettings(bpy.types.PropertyGroup):
 
 def style(obj,s,indices=None,keep=False):
     mesh=obj.data
-    textiles.prepare(mesh)
+    textiles.prepare(mesh,obj)
     if not keep:
         material=textiles.cotton(s)
         if indices is None:
@@ -90,11 +91,15 @@ def style(obj,s,indices=None,keep=False):
         mod=obj.modifiers.new('Atelier | Relax','SMOOTH')
         mod.factor=.59
         mod.iterations=s.relax
-    if s.levels:
+        from .closures import protect_edges
+        protect_edges(obj)
+    # A bound tape needs a constant vertex count in both viewport and render.
+    bound=any(c.get('stitch_follow')=='FLEX' for c in obj.children)
+    if s.levels and not bound:
         mod=obj.modifiers.new('Atelier | Surface','SUBSURF')
         mod.levels=min(1,s.levels)
         mod.render_levels=s.levels
-    if s.thickness:
+    if s.thickness and not bound:
         mod=obj.modifiers.new('Atelier | Thickness','SOLIDIFY')
         mod.thickness=s.thickness/1000
         mod.offset=-.6
@@ -122,6 +127,16 @@ def copy_finish(ctx,src,s,hung):
             obj['atelier_lower']=lower
         keep=hung and s.preserve and (src.get('atelier_settings') or len(src.data.materials)>1
                 or any(m and m.name!='Stitch Indigo' for m in src.data.materials))
+        for child in src.children:
+            if not child.get('stitch_follow'):
+                continue
+            copy=child.copy()
+            copy.data=child.data.copy()
+            ctx.collection.objects.link(copy)
+            copy.parent=obj
+            for mod in copy.modifiers:
+                if mod.type=='SURFACE_DEFORM' and mod.target==src:
+                    mod.target=obj
         style(obj,s,keep=bool(keep))
         if hung:
             if s.hanger!='NONE':
@@ -135,6 +150,10 @@ def copy_finish(ctx,src,s,hung):
         raise
     src.hide_set(True)
     src.hide_render=True
+    for child in src.children:
+        if child.get('stitch_follow'):
+            child.hide_set(True)
+            child.hide_render=True
     return obj
 
 
@@ -148,6 +167,10 @@ def show_source(ctx,obj):
     src.hide_viewport=False
     src.hide_set(False)
     src.hide_render=False
+    for child in src.children:
+        if child.get('stitch_follow'):
+            child.hide_set(False)
+            child.hide_render=False
     activate(ctx,src)
 
 
@@ -251,7 +274,7 @@ class STITCH_PT_atelier(bpy.types.Panel):
         head,body=ui.panel('atelier_finish',default_closed=True)
         head.label(text="Fabric and seams")
         if body:
-            fields(body,'rough grain texture binding rib stitches')
+            fields(body,'rough grain texture binding knit_band rib stitches')
             if s.stitches:
                 fields(body,'stitch_count thread pitch')
             if s.rib:
