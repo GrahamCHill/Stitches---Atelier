@@ -18,6 +18,8 @@ KINDS={'BUTTON':'Sewn button','SNAP':'Press stud','CUFF':'Cufflinks','TIE':'Neck
 
 
 class TrimSettings(bpy.types.PropertyGroup):
+    custom_button: bpy.props.PointerProperty(name='Button mesh',type=bpy.types.Object,
+        poll=lambda self,ob:ob.type=='MESH',description='Optional mesh facing local -Y. Copies include evaluated modifiers and materials')
     kind: EnumProperty(name="Piece",items=[(k,v,"") for k,v in KINDS.items()])
     placement: EnumProperty(name="Place",items=[('CURSOR','At cursor',''),('GARMENT','On selected garment','')])
     diameter: FloatProperty(name="Diameter (mm)",default=16,min=4,max=55)
@@ -243,6 +245,50 @@ def placements(ctx,src,s):
     yield V((offset.x,depth(0)-.006+offset.y,z)),OUT,depth
 
 
+def custom_mesh(ctx,s):
+    src=s.custom_button.evaluated_get(ctx.evaluated_depsgraph_get())
+    mesh=bpy.data.meshes.new_from_object(src,depsgraph=ctx.evaluated_depsgraph_get())
+    if not mesh.polygons:
+        bpy.data.meshes.remove(mesh)
+        raise ValueError('Choose a button mesh with faces')
+    lo,hi=[V([fn(v.co[k] for v in mesh.vertices) for k in range(3)]) for fn in (min,max)]
+    center=(lo+hi)*.5
+    center.y=hi.y
+    factor=.001*s.diameter/max(hi.x-lo.x,hi.z-lo.z,1e-6)
+    for v in mesh.vertices:v.co=(v.co-center)*factor
+    mesh.update()
+    return mesh
+
+
+class STITCH_OT_restyle(bpy.types.Operator):
+    bl_idname='stitch.restyle_buttons'
+    bl_label='Update selected buttons'
+    bl_options={'REGISTER','UNDO'}
+    def execute(self,ctx):
+        s=ctx.scene.stitch_trim
+        items=[o for o in ctx.selected_objects if o.get('accessory')=='BUTTON']
+        if not items:
+            self.report({'ERROR'},'Select the button objects to change')
+            return {'CANCELLED'}
+        try:
+            if s.custom_button:
+                data=custom_mesh(ctx,s)
+            else:
+                temp=geometry(s).build(ctx,name='Button template',materials=[
+                    ('Backing',s.cloth,0,.6),('Rim',(.65,.43,.12),.8,.3),
+                    ('Enamel',s.enamel,.15,.28),('Cord',s.yarn,0,.71),('Inset',(.006,.004,.003),0,.9)])
+                data=temp.data
+                bpy.data.objects.remove(temp,do_unlink=True)
+        except ValueError as e:
+            self.report({'ERROR'},str(e))
+            return {'CANCELLED'}
+        for i,ob in enumerate(items):
+            ob.data=data.copy() if i else data
+            ob.select_set(True)
+        ctx.view_layer.objects.active=items[0]
+        return {'FINISHED'}
+
+
 class STITCH_OT_trim(bpy.types.Operator):
     bl_idname='stitch.trim'
     bl_label="Create tailoring details"
@@ -258,6 +304,7 @@ class STITCH_OT_trim(bpy.types.Operator):
             return {'CANCELLED'}
         try:
             targets=list(placements(ctx,src,s))
+            custom=custom_mesh(ctx,s) if s.kind=='BUTTON' and s.custom_button else None
             functional=bool(src and closures.cloth(src) and s.kind in {'BUTTON','SNAP'}
                             and settings.fasten and (src.get('split') or src.get('stitch_opening') or src.get('cut')=='JACKET'))
             if functional:
@@ -274,7 +321,12 @@ class STITCH_OT_trim(bpy.types.Operator):
         first=None
         made=[]
         for i,(pos,normal,depth) in enumerate(targets):
-            if not first:
+            if custom:
+                ob=bpy.data.objects.new('Stitch • Custom button',custom.copy() if i else custom)
+                ob['accessory']='BUTTON'
+                ctx.collection.objects.link(ob)
+                if not first:first=ob
+            elif not first:
                 b=geometry(s)
                 if depth:
                     for p in b.pts:
@@ -359,7 +411,9 @@ class STITCH_PT_trim(bpy.types.Panel):
         if s.kind in {'BUTTON','SNAP','CUFF'}:
             fields('diameter enamel')
         if s.kind=='BUTTON':
-            fields('holes yarn')
+            fields('custom_button')
+            if not s.custom_button:fields('holes yarn')
+            ui.operator('stitch.restyle_buttons')
         if s.kind in {'BUTTON','SNAP'}:
             fields('count spacing')
         if s.kind=='CUFF':
@@ -389,5 +443,5 @@ class STITCH_PT_trim(bpy.types.Panel):
         ui.operator('stitch.trim',text="Add "+KINDS[s.kind].lower())
 
 
-classes=(TrimSettings,STITCH_OT_trim,STITCH_PT_trim)
+classes=(TrimSettings,STITCH_OT_trim,STITCH_OT_restyle,STITCH_PT_trim)
 

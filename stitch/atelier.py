@@ -93,6 +93,8 @@ def style(obj,s,indices=None,keep=False):
         mod.iterations=s.relax
         from .closures import protect_edges
         protect_edges(obj)
+        if obj.modifiers.get('Fit | Clearance'):
+            obj.modifiers.move(obj.modifiers.find(mod.name),obj.modifiers.find('Fit | Clearance'))
     # A bound tape needs a constant vertex count in both viewport and render.
     bound=any(c.get('stitch_follow')=='FLEX' for c in obj.children)
     if s.levels and not bound:

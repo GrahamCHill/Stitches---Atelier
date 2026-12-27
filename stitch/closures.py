@@ -20,8 +20,9 @@ Z=Vector((0,0,1))
 
 class ClosureSettings(bpy.types.PropertyGroup):
     amount: FloatProperty(name="Zipped",subtype='PERCENTAGE',min=0,max=100,default=75,options=set())
-    pitch: FloatProperty(name="Tooth spacing (mm)",min=3,max=15,default=6)
-    width: FloatProperty(name="Tape width (mm)",min=5,max=36,default=14)
+    pitch: FloatProperty(name="Tooth spacing (mm)",min=2,max=15,default=4)
+    width: FloatProperty(name="Tape width (mm)",min=3,max=36,default=9)
+    gauge: FloatProperty(name="Teeth and pull scale",min=.35,max=1.6,default=.62)
     sides: IntProperty(name="Round detail",min=6,max=20,default=10)
     metal: EnumProperty(name="Zip metal",items=[('GOLD','Brass',''),('SILVER','Nickel',''),('BLACK','Blackened steel','')])
     force: FloatProperty(name="Sewing force limit",min=.1,max=100,default=12)
@@ -295,6 +296,7 @@ def zipper_half(ctx,obj,ids,sign,stop):
     points=[obj.data.vertices[i].co.copy() for i in dict.fromkeys(ids)]
     path=Route(points,False)
     width=s.width/1000
+    gauge=s.gauge
     steps=max(6,ceil(path.length/.008))
     def sample(d):
         t=(path.at(d+.002)-path.at(d-.002)).normalized()
@@ -306,9 +308,9 @@ def zipper_half(ctx,obj,ids,sign,stop):
         p,t,x=sample(path.length*i/steps)
         rings.append([p+x*(width*(a+1)/2)+OUT*(.0023+.00055*z)
                       for a,z in rounded(1,1,.09,2)])
-        cord.append(p+x*.0026+OUT*.0034)
+        cord.append(p+x*.0026*gauge+OUT*.0034)
     b.surface(rings,0,False,True)
-    b.tube(cord,.001,OUT,2,False,6)
+    b.tube(cord,.001*gauge,OUT,2,False,6)
     count=max(2,round(path.length*1000/s.pitch))
     boundary=path.dist[list(dict.fromkeys(ids)).index(stop)] if stop is not None else None
     def tooth_at(j,side,locked):
@@ -319,7 +321,7 @@ def zipper_half(ctx,obj,ids,sign,stop):
             x*=side
         tooth=[]
         for u,k in [(-.0019,.76),(-.0012,1.08),(.0001,.81),(.0019,1.09),(.005,1.09),(.0056,.84)]:
-            tooth.append([p+x*u+t*a*k*path.length/count*.227+OUT*(.0047+.0012*z)
+            tooth.append([p+x*u*gauge+t*a*k*path.length/count*.227+OUT*(.0035+gauge*(.0012+.0012*z))
                           for a,z in rounded(1,1,.42,2)])
         b.surface(tooth,1,False,True)
     for j in range(count):
@@ -346,6 +348,9 @@ def slider(ctx,obj,point):
     b.tube([Vector((0,-.007,-.003)),Vector((0,-.012,-.003)),Vector((0,-.012,.006)),
             Vector((0,-.007,.006))],.0016,X,1,False)
     b.tube([Vector((x,-.010+.15*z,z-.012)) for x,z in rounded(.005,.013,.0038,5)],.00165,OUT,1)
+    for p in b.pts:
+        p*=s.gauge
+        p.y-=.004*(1-s.gauge)
     ob=hardware(ctx,b,'Zip • pull',obj,point)
     rigid(ctx,ob,obj,point+Z*(.012 if s.reverse else -.012))
     return ob
@@ -379,6 +384,7 @@ def zip_set(ctx,obj,remove=False):
             activate(ctx,obj)
             raise
         obj['stitch_zipped']=100*n/len(rows)
+        obj['stitch_reverse']=s.reverse
     for ob in old:
         bpy.data.objects.remove(ob,do_unlink=True)
     activate(ctx,obj)
@@ -467,7 +473,7 @@ class STITCH_PT_closure(bpy.types.Panel):
         button(row,'FASTEN','Fasten')
         button(row,'RELEASE','Unfasten')
         box=ui.box()
-        for key in ('amount','reverse','metal','width','pitch'):
+        for key in ('amount','reverse','metal','width','pitch','gauge'):
             box.prop(s,key)
         if ctx.object and 'stitch_zipped' in ctx.object:
             box.label(text=f"Closed rows: {ctx.object['stitch_zipped']:.1f}%")

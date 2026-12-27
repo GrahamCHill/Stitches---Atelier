@@ -6,7 +6,7 @@ from mathutils import Vector
 
 
 from .patterns import extend, SLEEVES
-from . import tools, accessories, atelier, trim, closures, motion, game_export
+from . import tools, accessories, atelier, trim, closures, motion, game_export, autofit, live, details
 
 CUTS = [
     ("TOP", "Tank top", ""), ("CROP", "V-neck crop", ""),
@@ -20,6 +20,12 @@ SKIRTS = {'SKIRT', 'FLUTE', 'BIAS'}
 
 
 class StitchSettings(bpy.types.PropertyGroup):
+    fit_collar: FloatProperty(name="Collar height (mm)",default=20,min=0,max=65)
+    fit_welts: bpy.props.BoolProperty(name="Slanted pocket welts",default=True)
+    fit_trim: bpy.props.FloatVectorProperty(name="Binding",subtype='COLOR',size=3,min=0,max=1,default=(.018,.036,.046))
+    fit_hem: FloatProperty(name="Fitted hem below waist (cm)",default=15,min=4,max=40)
+    fit_passes: IntProperty(name="Clearance refinements",default=1,min=0,max=2,
+        description="Split each simulated face into four and correct penetration on each pass. Choose before attaching trim")
     engine_format: EnumProperty(name="Format",items=[('GLB','glTF binary (.glb)',''),('FBX','FBX',''),('OBJ','Wavefront OBJ','')])
     engine_clip: bpy.props.BoolProperty(name="Bake morph animation",default=False)
     engine_step: IntProperty(name="Sample every N frames",default=3,min=1,max=120)
@@ -337,6 +343,13 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         ui.label(text="Place cursor at waist center")
         ui.prop(s, "style")
         ui.prop(s, "body")
+        if s.style in {'JACKET','TEE','TOP','HOODIE'}:
+            ui.prop(s,'fit_hem')
+        ui.prop(s,'fit_passes')
+        ui.operator('stitch.fit_avatar',icon='MOD_CLOTH')
+        if obj and obj.get('stitch_fitted'):
+            for k in ('fit_collar','fit_welts','fit_trim'):ui.prop(s,k)
+            ui.operator('stitch.bound_details')
         ui.operator("stitch.tool", text="Measure avatar").action = 'MEASURE'
         ui.prop(s, "ratios", text="Chest depth", index=0)
         ui.prop(s, "ratios", text="Waist depth", index=1)
@@ -381,7 +394,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-classes = game_export.classes + (motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+classes = game_export.classes + (details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

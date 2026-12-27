@@ -58,8 +58,6 @@ def setup(ctx,obj,zipper):
         pull.parent_type='OBJECT'
         pull.matrix_parent_inverse=Matrix.Identity(4)
         pull.matrix_basis=Matrix.Translation(obj.data.vertices[rows[0][1]].co)
-        for v in pull.data.vertices:
-            v.co*=1.25
         pull['stitch_follow']='GUIDE'
         pull.shape_key_add(name='Basis')
         def center(pair):

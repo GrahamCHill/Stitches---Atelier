@@ -154,6 +154,7 @@ class STITCH_PT_game_export(bpy.types.Panel):
                 ui.prop(s,'engine_step')
                 ui.label(text='Scene range • constant topology')
         ui.operator('stitch.engine_export')
+        ui.operator('stitch.export_live')
 
 
 classes=(STITCH_OT_game_export,STITCH_PT_game_export)

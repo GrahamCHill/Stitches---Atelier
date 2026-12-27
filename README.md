@@ -1,8 +1,29 @@
-# Stitch Studio 3.3 · Animated closures and game export
+# Stitch Studio 3.4 · Avatar fitting and interactive cloth
 
-Install **stitch_studio-3.3.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+Install **stitch_studio-3.4.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
 
-![Keyframed cloth playback](Motion.gif)
+![Four moving avatars](AutoFit.gif)
+
+## Automatic fit
+
+1. Select one full-body mesh, set it as **Avatar** and choose a cut. Begin with the rig at rest in an upright A or T pose. Separate arms from the torso and legs from each other. Use a continuous body surface without hair or other clothing. The fitter expects a height of 0.7 to 2.8 metres.
+2. Choose ease and **Clearance refinements** before clicking **Auto fit to avatar**. The button measures cross sections, drafts, sews and corrects the surface. It also transfers existing rig weights from the nearest body triangles. Cursor placement and gender settings are unnecessary. One refinement splits faces four ways after simulation. Two can give better clearance at higher rendering and export cost. Use zero for the base cage.
+3. Choose **Attach collar and welts** on fitted tops for optional surface-bound trim. Welts are decorative. For a working pocket use the original pocket sewing tools. Add details before rigging the opening. Choose a smaller or larger **Teeth and pull scale** in Cloth closures. Tape width and pitch remain independent.
+4. Under Buttons, cuffs & ties, choose Button and a custom mesh facing local −Y. Diameter normalizes its width or height and the back is aligned to the cloth. Each button receives a copy of the evaluated mesh. Select existing buttons and click **Update selected buttons** to replace their geometry without changing closure channels. Clear the mesh field to regenerate standard buttons. Edit individual mesh copies in Edit Mode.
+
+Play **AutoFit.blend** from frame 1 or watch [AutoFit.mp4](AutoFit.mp4). These four cases use [MakeHuman CC0 adult body morphs](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails) on one base topology. Their source headers retain the credits. Run Blender in background with `-P range_motion.py -- --film --check-all` from this folder to reproduce the rigs, garments and tests. The rows in autofit_checks.json list frame, zip jacket, dress, tee and button jacket. Counts measure evaluated garment/body triangle overlaps, excluding separate trim and self-intersections. Use `-P range_review.py` for studio lighting. Body shape, topology, normals, motion and rig quality can change the outcome.
+
+## Interactive runtime
+
+Use **Game export → Export interactive cloth** to write a base simulation mesh and skin metadata. Read [runtime/README.md](runtime/README.md) for the Godot project, C++ solver, Unity and Unreal adapters and raylib/SDL samples. This solver runs separately from Blender Cloth and uses edge constraints for closures. It does not require baked motion. The Blender timeline still uses animated pin targets, and GLB or FBX clips remain baked.
+
+## Fitted jacket example
+
+![Original and fitted jackets at frame 44](Fit-comparison.png)
+
+Play **Fitted.blend** from frame 1 or watch [Fitted.mp4](Fitted.mp4). Frame 44 shows the closed garments. See the [side and back views](Fit-angles.png). This example uses custom mesh edits after sewing, before adding the animated closures. It is specific to the included MakeHuman mannequin. The mannequin stays in an A-pose, with a slight adjustment to forearm depth from the original demo.
+
+Run Blender from the repository with `blender -b --factory-startup -P fitted_demo.py` to rebuild the example. The torso and sleeve measurements in `tailor` are in metres. Run `blender -b -t 6 --factory-startup -P fit_views.py -- --film` for playback and surface checks. Each row of `fit_checks.json` records frame number, zip jacket/body face intersections and button jacket/body face intersections. This test excludes separate hardware and cloth self-intersections. Omit `-- --film` for the Cycles views.
 
 ## Animate an opening
 
