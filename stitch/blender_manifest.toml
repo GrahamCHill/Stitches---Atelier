@@ -1,0 +1,13 @@
+schema_version = "1.1.0"
+id = "stitch_studio"
+version = "3.1.0"
+name = "Stitch Studio"
+tagline = "Draft flat panels, drape garments and prepare game meshes"
+maintainer = "Stitch Studio contributors"
+type = "add-on"
+tags = ["Mesh", "Modeling"]
+blender_version_min = "5.1.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Export cloth meshes and physics settings to a chosen folder"
