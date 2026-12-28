@@ -177,6 +177,20 @@ def springs(ctx,obj,kind,links):
         mod.settings.use_sewing_springs=bool(obj.pop('stitch_original_sewing'))
     obj.update_tag()
     ctx.view_layer.update()
+    # Changing loose edges can reorder the evaluated subdivision vertices.
+    # Rebuild our binds at the rest frame while the detail meshes are intact.
+    for detail in obj.children:
+        if detail.get('stitch_zip') or detail.get('stitch_follow')!='FLEX':
+            continue
+        follow=detail.modifiers.get('Stitch | Follow cloth')
+        if not follow or follow.target!=obj or not follow.is_bound:
+            continue
+        with ctx.temp_override(object=detail,active_object=detail):
+            bpy.ops.object.surfacedeform_bind(modifier=follow.name)
+            ctx.view_layer.update()
+            bpy.ops.object.surfacedeform_bind(modifier=follow.name)
+            if not follow.is_bound:
+                raise ValueError('Rebind the surface detail '+detail.name)
 
 
 def button_links(obj,positions):

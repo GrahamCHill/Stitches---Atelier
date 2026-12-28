@@ -2,7 +2,7 @@
 import os,sys,zipfile,tempfile,bpy,importlib
 from pathlib import Path
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
-    with zipfile.ZipFile('stitch_studio-3.4.0.zip') as ext:ext.extractall(Path(root)/'stitch_studio')
+    with zipfile.ZipFile('stitch_studio-3.5.0.zip') as ext:ext.extractall(Path(root)/'stitch_studio')
     sys.path.insert(0,root)
     addon=importlib.import_module('stitch_studio')
     addon.register()

@@ -68,6 +68,7 @@ class Avatar:
         band=[p.y for p in cap if p.z>top-.028*h]
         self.shoulder_y=sum(band)/len(band)
         self.tree=BVHTree.FromPolygons(self.vs,[tuple(f.vertices) for f in ev.data.polygons])
+        self.reach=.755 if ctx.scene.stitch.soft_cut else .60
         self.arms={side:self.arm(side) for side in (-1,1)}
         self.floor=floor
 
@@ -128,7 +129,7 @@ class Avatar:
         if end<.13*h: return []
         path=[(0,*start,.048*h)]
         for k in range(1,14):
-            d=end*k*.60/13
+            d=end*k*getattr(self,"reach",.60)/13
             ring=[p for p in pts if abs((p-start).length-d)<.012*h and p.x>start.x+d*.24]
             if len(ring)<4: continue
             low=Vector(tuple(min(p[i] for p in ring) for i in range(3)))
@@ -317,6 +318,9 @@ class STITCH_OT_fit(bpy.types.Operator):
             obj=ctx.object
             created.append(obj)
             tailor(obj,avatar,s)
+            if s.soft_cut:
+                from . import drape_finish
+                drape_finish.shape(obj,s)
             ctx.view_layer.update()
             if body.find_armature():
                 tools.rig(ctx,obj,body)
@@ -351,6 +355,8 @@ class STITCH_OT_fit(bpy.types.Operator):
                 ease.vertex_group=margin.name
                 ease.mid_level=0
                 ease.strength=.0028*avatar.scale
+            if s.soft_cut:
+                drape_finish.simulate(obj,s)
             ctx.view_layer.update()
         except (ValueError,RuntimeError) as exc:
             for o in reversed(created):bpy.data.objects.remove(o,do_unlink=True)

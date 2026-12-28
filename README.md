@@ -1,8 +1,28 @@
-# Stitch Studio 3.4 · Avatar fitting and interactive cloth
+# Stitch Studio 3.5 · Garments in motion
 
-Install **stitch_studio-3.4.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+Install **stitch_studio-3.5.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
 
-![Four moving avatars](AutoFit.gif)
+![Walk and run](Stride.gif)
+
+[Full motion study](Stride.mp4) · [Editable scene](Stride.blend)
+
+## Soft drape and shaping
+
+Enable **Soft drape and shaping** before using **Auto fit to avatar**. Adjust **Compression folds** to set the depth of modeled folds. Hoodies also have a **Hood down** option. The fitted mesh remains editable. The Anchors vertex group determines how closely the cloth follows the rig. The Fold relief group drives the final displacement modifier. Change the fit settings before generating a new cut.
+
+Select a fitted hoodie, jacket or pair of cargos at the cache start and use **Attach tailored pockets**. These are separate surface-bound meshes with stitching and, for jackets and cargos, flaps and snaps. They are decorative and do not simulate a pocket interior. Fit the zip before adding details. Changing static fastening springs refreshes the surface binds. Add pockets before converting to animated closures.
+
+The Stride scene uses four adult MakeHuman morphs and keyframed, in-place strides. Start playback at frame 1 for the cloth to settle. Walk begins at 17, acceleration at 51 and running at 65. Bake the caches before random access. Body collisions are active. This study disables self-collision for speed and uses a separate fitted tee over the cargo waistband. Inspect tight areas, layering and extreme joint poses before delivery.
+
+To regenerate from this folder with Blender 5.1 and the example mannequin assets, create a frames directory and run
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P catwalk.py -- --studio --film
+blender -b Stride.blend --python-exit-code 1 -P stride_stills.py
+blender -b Stride.blend --python-exit-code 1 -P test_stride.py
+```
+
+The movie uses Workbench for the animation. The detail views use Cycles. The walk and run are procedural demonstration poses. Test the target skeleton, movement and fabric settings for each character.
 
 ## Automatic fit
 

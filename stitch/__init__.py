@@ -6,7 +6,7 @@ from mathutils import Vector
 
 
 from .patterns import extend, SLEEVES
-from . import tools, accessories, atelier, trim, closures, motion, game_export, autofit, live, details
+from . import tools, accessories, atelier, trim, closures, motion, game_export, autofit, live, details, drape_finish
 
 CUTS = [
     ("TOP", "Tank top", ""), ("CROP", "V-neck crop", ""),
@@ -20,6 +20,9 @@ SKIRTS = {'SKIRT', 'FLUTE', 'BIAS'}
 
 
 class StitchSettings(bpy.types.PropertyGroup):
+    soft_cut: bpy.props.BoolProperty(name="Soft drape and shaping",default=False)
+    wrinkle: FloatProperty(name="Compression folds",default=1,min=0,max=2)
+    hood_down: bpy.props.BoolProperty(name="Hood down",default=True)
     fit_collar: FloatProperty(name="Collar height (mm)",default=20,min=0,max=65)
     fit_welts: bpy.props.BoolProperty(name="Slanted pocket welts",default=True)
     fit_trim: bpy.props.FloatVectorProperty(name="Binding",subtype='COLOR',size=3,min=0,max=1,default=(.018,.036,.046))
@@ -346,10 +349,16 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         if s.style in {'JACKET','TEE','TOP','HOODIE'}:
             ui.prop(s,'fit_hem')
         ui.prop(s,'fit_passes')
+        ui.prop(s,'soft_cut')
+        if s.soft_cut:
+            ui.prop(s,'wrinkle')
+            if s.style=='HOODIE':ui.prop(s,'hood_down')
         ui.operator('stitch.fit_avatar',icon='MOD_CLOTH')
         if obj and obj.get('stitch_fitted'):
             for k in ('fit_collar','fit_welts','fit_trim'):ui.prop(s,k)
             ui.operator('stitch.bound_details')
+            if obj.get('cut') in {'JACKET','CARGO','HOODIE'}:
+                ui.operator('stitch.add_pockets')
         ui.operator("stitch.tool", text="Measure avatar").action = 'MEASURE'
         ui.prop(s, "ratios", text="Chest depth", index=0)
         ui.prop(s, "ratios", text="Waist depth", index=1)
@@ -394,7 +403,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-classes = game_export.classes + (details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+classes = game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 
