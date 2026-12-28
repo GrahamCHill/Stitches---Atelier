@@ -6,7 +6,7 @@ from mathutils import Vector
 
 
 from .patterns import extend, SLEEVES
-from . import tools, accessories, atelier, trim, closures, motion, game_export, autofit, live, details, drape_finish
+from . import tools, accessories, atelier, trim, closures, motion, game_export, autofit, live, details, drape_finish, shell
 
 CUTS = [
     ("TOP", "Tank top", ""), ("CROP", "V-neck crop", ""),
@@ -20,6 +20,9 @@ SKIRTS = {'SKIRT', 'FLUTE', 'BIAS'}
 
 
 class StitchSettings(bpy.types.PropertyGroup):
+    taper: FloatProperty(name="Cuff taper",default=1,min=0,max=1.5)
+    layer_hem: FloatProperty(name="Tee layer allowance (mm)",default=0,min=0,max=50)
+    layer_check: PointerProperty(name="Check against",type=bpy.types.Object)
     soft_cut: bpy.props.BoolProperty(name="Soft drape and shaping",default=False)
     wrinkle: FloatProperty(name="Compression folds",default=1,min=0,max=2)
     hood_down: bpy.props.BoolProperty(name="Hood down",default=True)
@@ -341,6 +344,12 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         ui.enabled = context.mode == 'OBJECT'
         s = context.scene.stitch
         obj = context.active_object
+        if obj and obj.get('stitch_render_surface'):
+            ui.label(text="Render surface • varying topology")
+            ui.prop(s,'layer_check')
+            ui.operator('stitch.check_surface')
+            ui.operator('stitch.restore_source')
+            return
         tools.pattern_ui(ui,s)
         ui.label(text="Preset blocks")
         ui.label(text="Place cursor at waist center")
@@ -352,11 +361,14 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         ui.prop(s,'soft_cut')
         if s.soft_cut:
             ui.prop(s,'wrinkle')
+            if s.style in SLEEVES:ui.prop(s,'taper')
             if s.style=='HOODIE':ui.prop(s,'hood_down')
         ui.operator('stitch.fit_avatar',icon='MOD_CLOTH')
         if obj and obj.get('stitch_fitted'):
             for k in ('fit_collar','fit_welts','fit_trim'):ui.prop(s,k)
             ui.operator('stitch.bound_details')
+            if obj.get('cut')=='TEE':ui.prop(s,'layer_hem')
+            ui.operator('stitch.render_surface')
             if obj.get('cut') in {'JACKET','CARGO','HOODIE'}:
                 ui.operator('stitch.add_pockets')
         ui.operator("stitch.tool", text="Measure avatar").action = 'MEASURE'
@@ -403,7 +415,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-classes = game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+classes = shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

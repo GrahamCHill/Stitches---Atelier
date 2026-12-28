@@ -148,7 +148,7 @@ def tailor(obj,form,s):
     mesh=obj.data
     scale=form.scale
     height=form.shoulder
-    loose=s.ease/630+(.015 if s.style in {'TEE','HOODIE'} else 0)
+    loose=s.ease/630+(.015 if (s.style=='HOODIE' or s.style=='TEE' and not s.soft_cut) else 0)
     allowance=.005*scale+loose
     split=obj.get('split')
     skirt=s.style in {'SKIRT','BIAS','FLUTE'}
@@ -177,6 +177,11 @@ def tailor(obj,form,s):
             across=Vector((0,0,1)).lerp(across,clamp(u*length/.09)).normalized()
             depth=axis.cross(across).normalized()
             r=(min(r,(.043-.023*d/path[-1][0])*form.h)+allowance)*(1-(1-s.cuff)*clamp((u-.79)*7)*.85)
+            if s.soft_cut:
+                # Reduce excess ease progressively, preserving room at the biceps.
+                finish=clamp((u-.56)/.35)
+                finish=finish*finish*(3-2*finish)
+                r*=1-s.taper*finish*(.20 if s.style in {'HOODIE','JACKET'} else .13)
             p=Vector((x,y,z))+r*(depth*sin(around)-across*cos(around))
             v.co=side*p.x,p.y,p.z
         elif part==5:

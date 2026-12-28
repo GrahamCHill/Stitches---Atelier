@@ -118,8 +118,8 @@ def pose(rig,j,body,h,index,start,frames):
             heights.append(ankle.z+min((foot@v).z for v in soles[side]))
             a=-.14-.39*run-(.31+.36*run)*cos(2*pi*p-.24)
             fore=a+.34+run*.98+.08*sin(2*pi*p)
-            arm,_=swing(side,'shoulder','elbow',direction(a,sign*(.44 if index==3 else .27)))
-            elbow,_=swing(side,'elbow','hand',direction(fore,sign*(.20 if index==3 else .045)))
+            arm,_=swing(side,'shoulder','elbow',direction(a,sign*(.44 if index==3 else .33)))
+            elbow,_=swing(side,'elbow','hand',direction(fore,sign*(.20 if index==3 else .09)))
             q[side+'shoulder']=chest.inverted()@arm
             q[side+'elbow']=arm.inverted()@elbow
         rise=-min(heights)+run*.034*max(0,-cos(2*cycle-.85))

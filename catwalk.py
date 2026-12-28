@@ -30,6 +30,7 @@ sc.display.render_aa='8'
 sc.world=bpy.data.worlds.new('Dove')
 sc.world.color=(.20,.228,.25)
 sc.view_settings.view_transform='Standard'
+views='--views' in sys.argv
 quick='--test' in sys.argv
 cases=[('HOODIE','asian-male','maxmuscle-averageweight',.56,1.83,(.094,.177,.138)),
        ('JACKET','african-female','averagemuscle-averageweight',1.,1.71,(.49,.245,.112)),
@@ -38,6 +39,7 @@ cases=[('HOODIE','asian-male','maxmuscle-averageweight',.56,1.83,(.094,.177,.138
 items=[]
 bodies=[]
 for i,(cut,name,build,strength,h,color) in enumerate(cases):
+    before=set(sc.objects)
     points,faces,j=stride.load(name,build,strength,h)
     x=(i-1.5)*1.29
     body=stitch.create(ctx,name,points,faces,(x,0,0))
@@ -48,7 +50,7 @@ for i,(cut,name,build,strength,h,color) in enumerate(cases):
         p.use_smooth=True
         u,y,z=p.center/h
         if cut=='CARGO':
-            p.material_index=int(.47<z<.832 and (abs(u)<.125 or z>.707))
+            p.material_index=int(.47<z<.75 and (abs(u)<.125 or z>.707))
         elif cut!='GOWN':
             p.material_index=int(z<.55 or abs(u)<.108 and z<.783)
         if abs(u)>.16 and z>.48:p.material_index=0
@@ -58,25 +60,27 @@ for i,(cut,name,build,strength,h,color) in enumerate(cases):
     s=sc.stitch
     s.style=cut
     s.body=body
-    s.density=24 if quick else 34
+    s.density=24 if quick else 32
     s.fit_passes=1
     s.soft_cut=True
+    s.layer_hem=27
     s.wrinkle=[.86,.67,.76,.82][i]
-    s.ease=[12,13,8,8][i]
+    s.ease=[9,10,6,7][i]
     s.folds=0
     s.fit_hem=[18,13,14,16][i]
     s.flare=55
-    s.gathers=2.4
-    s.pleats=10
+    s.gathers=1.5
+    s.pleats=7
     s.length=60
     s.opening=2.2
     ctx.view_layer.update()
     bpy.ops.stitch.fit_avatar()
     o=ctx.object
     items.append(o)
+    assert o.modifiers.get("Consistent faces") is not None
     print('fit',cut,tuple(o.location),o.dimensions[:],flush=True)
     m=closures.cloth(o)
-    m.collision_settings.use_self_collision=False
+    m.collision_settings.use_self_collision=True
     body.collision.thickness_outer=.003
     a=sc.atelier
     a.levels=a.thickness=0
@@ -129,8 +133,8 @@ for i,(cut,name,build,strength,h,color) in enumerate(cases):
     extra=[]
     if cut=='CARGO':
         s.style='TEE'
-        s.ease=20
-        s.fit_hem=12
+        s.ease=8
+        s.fit_hem=8
         s.density=24
         s.wrinkle=.45
         bpy.ops.stitch.fit_avatar()
@@ -139,12 +143,12 @@ for i,(cut,name,build,strength,h,color) in enumerate(cases):
         for v in tee.data.vertices:
             if v.co.z<.055:
                 tee.vertex_groups['Anchors'].add([v.index],.83,'REPLACE')
-                v.co.x*=1.12
-                v.co.y*=1.16
+                v.co.x*=1.048
+                v.co.y*=1.075
         tee.data.update()
         tee.data.materials.clear()
         tee.data.materials.append(mat('Jersey',(.042,.062,.091)))
-        closures.cloth(tee).collision_settings.use_self_collision=False
+        closures.cloth(tee).collision_settings.use_self_collision=True
     stride.footwear(ctx,body,rig,j,h)
     stride.pose(rig,j,body,h,i,START,LENGTH)
     turn=bpy.data.objects.new('Track',None)
@@ -154,14 +158,18 @@ for i,(cut,name,build,strength,h,color) in enumerate(cases):
     for part in [rig,body,o]+extra:
         part.parent=turn
         part.matrix_parent_inverse=turn.matrix_world.inverted()
-    turn.rotation_euler.z=.78 if i in (0,2) else .53
+    if views:
+        import triptych
+        triptych.place(sc,turn,before,x,cut)
+    else:turn.rotation_euler.z=.78 if i in (0,2) else .53
     sc.frame_set(1)
 bpy.ops.object.camera_add(location=(0,-7,.94))
 cam=sc.camera=ctx.object
 cam.rotation_euler=(pi/2,0,0)
 cam.data.type='ORTHO'
 cam.data.ortho_scale=5.24
-if '--studio' in sys.argv:
+if views:triptych.camera(sc,cam,sh,quick)
+elif '--studio' in sys.argv:
     sc.render.engine='CYCLES' if '--beauty' in sys.argv else 'BLENDER_WORKBENCH'
     sh.show_shadows=True
     sh.shadow_intensity=.33
@@ -197,10 +205,12 @@ for area in ctx.screen.areas:
 sc.frame_set(1)
 for f,name in [(START,'Walk'),(START+34,'Accelerate'),(START+48,'Run')]:sc.timeline_markers.new(name,frame=f)
 sc.render.filepath='//frames/stride'
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('frames/stride_test.blend' if quick else 'Stride.blend'))
-for f in range(1,sc.frame_end+1):
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('frames/stride_test.blend' if quick else 'Fit37.blend' if views else 'Stride.blend'))
+if '--cache' in sys.argv:
+    exec(compile(open('cache_fit.py').read(),'cache_fit.py','exec'))
+for f in range(1,1 if '--cache' in sys.argv else sc.frame_end+1):
     sc.frame_set(f)
     if f in (1,21,33,69,79,94) or '--film' in sys.argv and f>=START:
-        sc.render.filepath=os.path.abspath('frames/walk%03d.png'%f)
+        sc.render.filepath=os.path.abspath(('frames/trio%03d.png' if views else 'frames/walk%03d.png')%f)
         bpy.ops.render.render(write_still=True)
     if quick and f==79:break

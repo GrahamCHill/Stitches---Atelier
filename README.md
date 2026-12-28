@@ -1,8 +1,63 @@
-# Stitch Studio 3.5 · Garments in motion
+# Stitch Studio 3.7 · Fit and collision review
 
-Install **stitch_studio-3.5.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+Install **stitch_studio-3.7.0.zip** from Blender Preferences → Add-ons → Install from Disk. Enable Stitch Studio, open the 3D viewport sidebar and select Stitch. The reference scene uses Blender 5.1.2, meters, Z up, facing −Y.
 
-![Walk and run](Stride.gif)
+![Walking and running, front, side and back](Fit37.gif)
+
+[Watch the seven sequences](Fit37.mp4) · [Playback](Fit37-playback.blend) · [Editable before simulation](Fit37.blend) · [Fixed-topology cloth cache](Fit37-cache.blend)
+
+### Adjust the silhouette
+
+Enable **Soft drape and shaping** before auto-fitting. **Ease** now controls the tee without a second automatic oversized allowance. **Cuff taper** gradually removes extra radius toward the end of each sleeve. Set it to zero for the original cuff profile. The **Cuff width factor** controls the underlying pattern. The demo uses a shorter, closer-fitting tee and separates the arms a little farther from the torso.
+
+### Render and export
+
+Select a fitted, simulated garment and choose **Create render surface**. This builds a separate closed lining with a clearance cut against the animated body. Pockets, drawcords and fasteners remain attached to the simulation. **Tee layer allowance** adds radial space at the hem if a tee sits over trousers. The study uses 27 mm here. Reduce it for a standalone tee. **Remove render surface** returns to the source.
+
+The render surface uses a variable-topology voxel remesh. It can soften small features, merge nearby folds and lose fabric UVs and material boundaries. Workbench displays the base color. The review file can evaluate slowly. Use the MP4 for real-time playback. Use the fixed-topology source for rigging, UV edits and engine export. Its collision behavior must be checked separately. The source and rendered geometry are different meshes.
+
+### Verification
+
+Use **Check current frame** on a render surface. Select another mesh in **Check against** to include an extra layer. The full study checks frames 17 through 102 inclusive at 20 fps in Blender. The side and back views instance the front row at different angles. Each frame in [the final log](Fit37-verified.json) lists three counts per garment in this order
+
+1. Intersections between nonadjacent faces of the evaluated render surface.
+2. Intersections with the corresponding unmasked avatar.
+3. Tee against cargo trousers, recorded on the tee only. Other rows have zero in this field.
+
+Fit37-checks.json records the first pass. The repair script adjusts the lining at failed poses, repeats the checks on adjacent frames and regenerates the affected frames before saving Fit37-verified.json. The check excludes separate trim objects and shoes. It counts intersecting face pairs and cannot establish minimum spacing, clearance between sampled times or whether two close folds fused during remeshing. It does not certify a game export.
+
+Rebuild the motion study from this folder with the mannequin assets, a frames directory and Blender on the path. The PowerShell encoder requires FFmpeg and Segoe UI.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P catwalk.py -- --views --cache
+blender -b Fit37-cache.blend --python-exit-code 1 -P check_motion.py
+blender -b Fit37-review.blend --python-exit-code 1 -P repair_fit.py
+pwsh -File encode_fit.ps1
+```
+
+## Archived 3.6 study
+
+Install **stitch_studio-3.6.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+
+![Front, side and back](ThreeViews.gif)
+
+[Watch all seven views](ThreeViews.mp4) · [Editable scene](ThreeViews.blend) · [Baked playback](ThreeViews-baked.blend)
+
+All three rows show the same simulation. Edit the source collections in the top row. Collection instances rotate those meshes into profile and rear views. The lower rows do not need separate caches. The video shows the three full lineups, followed by each outfit from three directions.
+
+All five cloth meshes use body collision and self-collision. The tee is a separate garment. Self-collision keeps parts of one mesh apart and does not solve contact between separate layers. The shaped hood uses the sewn neckline and a curved crown. Reduced rest creases and stiffer bending let motion drive the large folds. The new cloth parameters apply to newly generated soft cuts. Rebuild or update older garments to use them.
+
+To reproduce the three-view study in a working copy with the mannequin assets and an existing frames folder, run
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P catwalk.py -- --views --film
+blender -b ThreeViews.blend --python-exit-code 1 -P audit_views.py
+blender -b ThreeViews-baked.blend --python-exit-code 1 -P verify_views.py
+```
+
+The encoding script encode_views.ps1 uses FFmpeg and Windows Segoe UI. The Blender checks sample 12 frames. Body checks exclude trim meshes, shoes and pockets. Triangle counts do not measure penetration depth. In the supplied bake the hoodie and dress cleared the body in all 12 samples. The jacket at frame 65, cargos at 65 and 79 and tee at 75 and 94 have local crossings. See ThreeViews-checks.json for garment and body contacts and ThreeViews-self.json for nonadjacent face overlaps in the evaluated garment meshes. Enabled self-collision applies to the simulation cage. Subsequent smoothing, subdivision and projection can still create overlaps. Inspect the underarms, hood and knees before export.
+
+### Previous three-quarter study
 
 [Full motion study](Stride.mp4) · [Editable scene](Stride.blend)
 
@@ -12,7 +67,7 @@ Enable **Soft drape and shaping** before using **Auto fit to avatar**. Adjust **
 
 Select a fitted hoodie, jacket or pair of cargos at the cache start and use **Attach tailored pockets**. These are separate surface-bound meshes with stitching and, for jackets and cargos, flaps and snaps. They are decorative and do not simulate a pocket interior. Fit the zip before adding details. Changing static fastening springs refreshes the surface binds. Add pockets before converting to animated closures.
 
-The Stride scene uses four adult MakeHuman morphs and keyframed, in-place strides. Start playback at frame 1 for the cloth to settle. Walk begins at 17, acceleration at 51 and running at 65. Bake the caches before random access. Body collisions are active. This study disables self-collision for speed and uses a separate fitted tee over the cargo waistband. Inspect tight areas, layering and extreme joint poses before delivery.
+The Stride scene uses four adult MakeHuman morphs and keyframed, in-place strides. Start playback at frame 1 for the cloth to settle. Walk begins at 17, acceleration at 51 and running at 65. Bake the caches before random access. Body collisions are active. The archived Stride.blend disables self-collision for speed and uses a separate fitted tee over the cargo waistband. Inspect tight areas, layering and extreme joint poses before delivery.
 
 To regenerate from this folder with Blender 5.1 and the example mannequin assets, create a frames directory and run
 

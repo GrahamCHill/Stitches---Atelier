@@ -19,51 +19,60 @@ def shape(o,s):
     pins=o.vertex_groups['Anchors']
     lower=min(v.co.z for v,l in zip(mesh.vertices,layout) if abs(l.vector.z)<=1)
     normals=[v.normal.copy() for v in mesh.vertices]
+    # Recover the sewn neckline in strip order, including the front tips.
+    neckline={}
+    if cut=='HOODIE' and s.hood_down:
+        for edge in mesh.edges:
+            i,j=edge.vertices
+            if layout[j].vector.z==5:i,j=j,i
+            if layout[i].vector.z==5 and layout[j].vector.z!=5:
+                neckline[layout[i].vector.y]=mesh.vertices[j].co.copy()
     for v,l,n in zip(mesh.vertices,layout,normals):
         u,t,part=l.vector
         x,y,z=v.co
         a=2*pi*t
         d=0
         if part==5:
-            # Fold back the hood around a hollow, rolled opening.
-            if s.hood_down:
+            if neckline:
+                # Cross the shoulder, balloon behind the neck and return inwards
+                # at the bound lip. Keep the rim clear of the back panel.
                 b=(t-.5)*pi
-                high=cos(b)
-                p=V((.135*sin(b)*(1+.09*sin(4*pi*u)),
-                     .056-.127*abs(sin(b))**3+.155*high+.018*sin(4*pi*u),
-                     -.054+.046*sin(pi*u)+.002*u-.213*high*u+.016*cos(5*b+u*4)))
-                v.co=v.co.lerp(p*scale+V((0,0,o['shoulder_height'])),clamp(5*u))
-                pins.add([v.index],.86,'REPLACE')
+                back=cos(b)**1.35
+                arc=sin(pi*u)
+                rim=V((.144*sin(1.64*b),
+                       .054+.127*cos(1.78*b)+.009*sin(3*b),
+                       .024-.25*back+.012*sin(2*b)))
+                rim=scale*rim+V((0,0,o['shoulder_height']))
+                crown=V((.018*sin(1.65*b),.09*back,.064+.022*back))
+                v.co=neckline[t].lerp(rim,u)+scale*arc*crown
+                pins.add([v.index],.9-.29*u*back,'REPLACE')
             else:pins.add([v.index],.62,'REPLACE')
         elif part in (3,4):
             # Local excess length at the elbow and just above the rib cuff.
-            k=u+.034*sin(a*2+u*4)+.025*cos(a-.5)
-            d=(.012*bell(k-.58,.14)*sin(48*k+.9*sin(3*a))
-               +.008*bell(k-.79,.089)*sin(69*k+a)
-               +.0045*bell(k-.26,.19)*cos(4*a+9*k))*clamp((.91-u)*14)
+            # A pair of tapered creases on the inside of the bent elbow.
+            k=u+.047*cos(a-.5)+.016*sin(2*a)
+            d=(.007*bell(k-.56,.05)-.004*bell(k-.625,.034))*(.52+.48*cos(a))
             if cut in {'JACKET','HOODIE'}:
                 d+=.007*bell(u-.80,.1)-.004*clamp((u-.86)*26)
             if u<.95:pins.add([v.index],.23+.43*clamp((u-.56)*3.5),'REPLACE')
         elif part in (6,7):
-            k=u+.042*sin(a+u*4)+.018*cos(2*a+1)
-            d=.008*bell(k-.45,.11)*sin(60*k+cos(3*a))
-            d+=.007*bell(k-.85,.12)*sin(64*k+sin(2*a))+.002*sin(6*a+4*u)
-            d+=.006*bell(u-.88,.075)-.008*clamp((u-.93)*20)
+            k=u+.048*sin(a+u*3)
+            d=.006*(bell(k-.44,.06)-.5*bell(k-.51,.04))*(.5+.5*cos(a))
+            d+=.005*bell(k-.87,.065)-.006*clamp((u-.93)*20)
             pins.add([v.index],.40+.42*clamp((u-.82)*6)+.22*bell(u-.4,.14),'REPLACE')
         elif abs(part)<=1:
             if cut in {'HOODIE','JACKET'}:
                 h=(z-lower)/scale
-                k=h+.023*sin(6*u+part)+.012*cos(11*u-3*h)+.009*sin(u*16+part*3)
-                d=.014*bell(k-.102,.063)*sin(k*106+u*3)+.008*bell(k-.096,.085)
-                d+=.008*sin(15*u+sin(z*13))*bell(h-.185,.118)
-                d+=.0065*sin(55*z+u*9)*bell(abs(u)-.63,.21)*bell(z-.17,.12)
+                k=h+.03*sin(4*u+part)+.012*cos(9*u-3*h)
+                d=.009*bell(k-.106,.039)-.003*bell(k-.152,.029)
+                d+=.004*sin(10*u+z*6)*bell(h-.18,.12)
                 d*=clamp((h-.036)*36)
                 d-=.009*clamp((.055-h)*80)
                 if o.get('split') and part==-1:d*=clamp(abs(u)*5)
                 if h<.044:pins.add([v.index],.37,'REPLACE')
             elif cut in {'GOWN','DRESS','HIGHLOW'}:
                 phase=pi*s.pleats*u+.45*sin(8*u+z*6)+.6*part
-                d=.015*clamp(-z*8)*(sin(phase)+.4*sin(2*phase+.4))
+                d=.007*clamp(-z*6)*(sin(phase)+.4*sin(2*phase+.4))
                 d+=.006*bell(z-.056,.07)*sin(23*u+12*z)
                 if z<-.027:pins.remove([v.index])
                 if abs(z)<.027:pins.add([v.index],.8,'REPLACE')
@@ -92,20 +101,41 @@ def simulate(o,s):
     mod=c.cloth(o)
     cut=o['cut']
     cloth=mod.settings
-    cloth.quality=6
+    cloth.quality=7
+    contact=mod.collision_settings
+    contact.use_self_collision=True
+    contact.self_distance_min=.0025
+    contact.self_friction=3
+    contact.collision_quality=4
     cloth.mass={'GOWN':.17,'DRESS':.17,'HOODIE':.38,'CARGO':.32}.get(cut,.25)
     cloth.air_damping=2
     cloth.tension_stiffness=26
-    cloth.compression_stiffness=14
+    cloth.compression_stiffness=24
     cloth.shear_stiffness=9
-    cloth.bending_stiffness={'GOWN':.085,'DRESS':.11,'JACKET':.6,'HOODIE':.42,'CARGO':.38}.get(cut,.26)
-    cloth.bending_damping=.7
+    cloth.bending_stiffness={'GOWN':.19,'DRESS':.19,'JACKET':1.15,'HOODIE':.93,'CARGO':.82}.get(cut,.26)
+    cloth.bending_damping=1.4
     surface=o.modifiers.new('Tailoring | Fold relief','DISPLACE')
     surface.vertex_group='Fold relief'
     surface.mid_level=.5
-    surface.strength=.011*s.wrinkle
+    surface.strength=.003*s.wrinkle
     idx=o.modifiers.find('Fit | Refine')
     if idx>=0:o.modifiers.move(len(o.modifiers)-1,idx+1)
+
+    # Relax the coarse simulated cage before clearance. A second check after
+    # subdivision and displacement catches vertices displaced into the avatar.
+    guard=o.modifiers.get('Fit | Clearance')
+    if guard:
+        smooth=o.modifiers.new('Motion | Relax','SMOOTH')
+        smooth.iterations=4
+        smooth.factor=.55
+        o.modifiers.move(len(o.modifiers)-1,o.modifiers.find(guard.name))
+        final=o.modifiers.new('Motion | Clearance','SHRINKWRAP')
+        final.target=guard.target
+        final.wrap_mode='OUTSIDE'
+        final.offset=.004
+        # A concave quad can invalidate the surface-deform bind for a collar.
+        if cut in {'JACKET','HOODIE','CARGO','GOWN'}:
+            o.modifiers.new('Consistent faces','TRIANGULATE')
 
 def pockets(ctx,o):
     cut=o.get('cut')
