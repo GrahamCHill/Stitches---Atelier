@@ -4,6 +4,9 @@ uniform sampler2D motion : filter_nearest,repeat_disable;
 uniform vec4 action;
 uniform bool textile=true;
 uniform bool shoe=false;
+uniform bool sock=false;
+uniform bool stride=false;
+uniform sampler2D target_pose : filter_nearest,repeat_disable;
 uniform vec3 quarter : source_color = vec3(.15,.19,.18);
 varying vec3 last;
 uniform bool ribbed=false;
@@ -16,7 +19,10 @@ vec3 sim(float id) {return texelFetch(motion,ivec2(int(id+.5),0),0).xyz;}
 mat2 rot(float a) {return mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));}
 void vertex(){
     rest_pos=VERTEX;
-    if (shoe) {
+    if(stride){
+        VERTEX=texelFetch(target_pose,ivec2(VERTEX_ID%512,VERTEX_ID/512),0).xyz;
+    }
+    if (shoe || sock) {
         // The sample's shoe last has ten 32-vertex rings. Interpolate a
         // circular coordinate so the pattern has no seam at the heel.
         float a=float(VERTEX_ID % 32)*.19634954;
@@ -57,7 +63,11 @@ void fragment(){
     ALBEDO=tint.rgb;
     ROUGHNESS=hardware ? .27 : .62;
     METALLIC=hardware ? .82 : 0.;
-    if(shoe){
+    if(sock){
+        float rib=cos(44.*atan(last.x,last.y));
+        ALBEDO=tint.rgb*(.91+.09*rib);
+        ALBEDO=mix(ALBEDO,quarter,stripe(last.z-7.18,.125));
+    } else if(shoe){
         float row=last.z;
         float u=abs(last.x);
         vec3 rubber=vec3(.77,.72,.62);

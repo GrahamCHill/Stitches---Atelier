@@ -71,7 +71,11 @@ with tempfile.TemporaryDirectory() as tmp:
         run(*base, "--script", "res://test_driver.gd", marker="Skinned test particles")
         run(*base, "--", "--verify", marker="Verified 360 cloth steps")
         run(*base, "--", "--verify-shoes", "--trace", marker="Verified 840 footwear frames")
+        run(*base, "--", "--stride", "--verify", marker="Verified 140 live outfit poses")
         if target == "all":
+            run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
+                "-P", repo / "godot/tools/check_stride.py", "--", "--package", "--body",
+                marker="Verified 140 outfit poses without crossings")
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
                 "-P", repo / "godot/tools/check_shoes.py", "--", "--trace", "--package",
                 marker="840 shoe frames {}")

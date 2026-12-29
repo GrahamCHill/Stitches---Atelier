@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded;
 uniform float lift;
+uniform float spacing=1.21;
 varying vec2 floor_pos;
 void vertex() {
     floor_pos = (MODEL_MATRIX * vec4(VERTEX,1.)).xz;
@@ -9,7 +10,7 @@ void fragment() {
     vec2 p = floor_pos;
     float glow = exp(-.08*p.x*p.x-.005*(p.y+6.)*(p.y+6.));
     vec3 slate = mix(vec3(.072,.083,.096),vec3(.255,.285,.295),glow);
-    vec2 local = vec2(p.x-clamp(round((p.x-.605)/1.21),-2.,1.)*1.21-.605,p.y);
+    vec2 local = vec2(p.x-clamp(round(p.x/spacing-.5),-2.,1.)*spacing-spacing*.5,p.y);
     float r = length(local);
     float edge = max(fwidth(r),.001);
     float ring = 1.-smoothstep(0.,edge*1.4,abs(r-.525));

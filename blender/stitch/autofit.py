@@ -280,6 +280,21 @@ def tailor(obj,form,s):
             weights[b]+=1
         for v in mesh.vertices:
             v.co+=smooth[v.index]/weights[v.index]
+    # Bridge small abdominal hollows rather than copying the navel into the
+    # front panel. Only move fabric outwards, preserving the cut at the sides.
+    if s.style in {'TOP','TEE','JACKET','HOODIE'}:
+        span=.034*scale
+        for v,l in zip(mesh.vertices,mesh.attributes['stitch_layout'].data):
+            if l.vector.z!=-1:continue
+            x,y,z=v.co
+            fade=clamp((.11*scale-abs(x))/span)*clamp((.14*scale-abs(z))/span)
+            if not fade:continue
+            for dx,dz in ((span,0),(0,span)):
+                samples=[form.tree.ray_cast(Vector((x+k*dx,-form.h,z+k*dz)),Vector((0,1,0)))[0]
+                         for k in (-1,1)]
+                if all(p is not None for p in samples):
+                    depth=(samples[0].y+samples[1].y)*.5-allowance
+                    v.co.y=min(v.co.y,y-fade*clamp((y-depth)/(.01*scale))*.01*scale)
     for v,d in zip(mesh.vertices,mesh.attributes['stitch_original'].data):
         d.vector=v.co
     if s.body.find_armature():

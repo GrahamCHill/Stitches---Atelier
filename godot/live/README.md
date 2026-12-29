@@ -60,3 +60,22 @@ python tools/media/footwork.py --godot
 ```
 
 The trace contains the Godot vertex positions before the shared floor correction and view rotation. The checker tests every body against its kit, each foot against both layers and each pair against one another. It checks triangle crossings between objects. It does not evaluate internal intersections within one object or combinations of different shoe styles. The combined build repeats the audit on the extracted package. Captures use a 3840 × 2160 render viewport and a central 3840 × 960 strip. The edited reel repeats each walk twice and each run three times.
+
+## Walking and running
+
+Press **G** in the four-outfit scene to switch to locomotion. Use **1–3** for camera angles and **Space** to pause. To start in this mode run `godot --path godot/live -- --stride`. The hoodie, jacket, cargo set and dress retain their garment and trim topology. Each foot has an inner knit mesh and an outer sneaker fitted to the character's animated foot shape. The cargo socks have shorter cuffs to clear the trouser hems. The six-style footwear studio remains accessible via Tab.
+
+These walks and runs use 22 and 13 sampled Game40 deformation targets respectively, at 20 fps. The solver adds live secondary motion with three steps per displayed pose and a 2 mm displacement limit. The support indices in each pins file anchor tight areas to the targets. The recorded poses are specific to the four demonstration characters. The jump, crouch and turn sequence still uses its original rest data.
+
+From the repository root, record the Godot inputs and audit them using Blender.
+
+```sh
+godot --headless --path godot/live -- --stride --verify
+blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_stride.py -- --body
+```
+
+The combined package build runs the same comparison on the extracted files. The audit compares all mesh pairs within an outfit and all triangles without a shared vertex within each mesh, including the body. It covers the displayed poses at default wind. Intermediate solver substeps and interactive wind changes are outside this test.
+
+For the 4K review clips run `godot --audio-driver Dummy --path godot/live -- --stride --capture` then `python tools/media/live_walk.py` with FFmpeg on PATH. Each camera shows the same simulated poses. The reel repeats each walk three times and each run five times.
+
+The prebuilt tracks are included. Regenerating them with `godot/tools/gait_data.py` requires the original local Game40 intermediate files in `frames/game`. Run `godot/tools/relax_stride.py` in Blender after regeneration to correct mannequin intersections, then repeat the audit.

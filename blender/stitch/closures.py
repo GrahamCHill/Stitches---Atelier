@@ -124,7 +124,11 @@ def existing(obj,kind):
 
 def protect_edges(obj):
     """Keep post-simulation smoothing from spreading closed panels apart."""
-    mod=obj.modifiers.get('Atelier | Relax')
+    for name in ('Atelier | Relax','Motion | Relax'):
+        protect_modifier(obj,obj.modifiers.get(name))
+
+
+def protect_modifier(obj,mod):
     if not mod:
         return
     name='Stitch | Closed edges' if obj.vertex_groups.get('Stitch | Closed edges') else 'Stitches — Atelier | Closed edges'

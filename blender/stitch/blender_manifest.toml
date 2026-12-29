@@ -1,6 +1,6 @@
 schema_version = "1.1.0"
 id = "stitch_studio"
-version = "4.2.1"
+version = "4.2.2"
 name = "Stitches — Atelier"
 tagline = "Draft flat panels, drape garments and prepare game meshes"
 maintainer = "Stitches — Atelier contributors"

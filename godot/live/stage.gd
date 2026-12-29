@@ -14,6 +14,10 @@ var held=false
 var studio=ShaderMaterial.new()
 var ground
 var shoes=false
+var stride=false
+var tracks=[]
+var step_index=0
+var gait_time=0.
 
 func quit(code=0):
     get_tree().quit(code)
@@ -115,7 +119,7 @@ func load_outfits():
         solver.setup(block(file).to_float32_array(),block(file).to_int32_array())
         solvers.append(solver)
         var pivot=Node3D.new()
-        pivot.position.x=(i-1.5)*1.21
+        pivot.position.x=(i-1.5)*(1.4 if stride else 1.21)
         add_child(pivot)
         models.append(pivot)
         for j in file.get_32():
@@ -144,6 +148,22 @@ func load_outfits():
             pivot.add_child(node)
             items.append(node)
         file.close()
+        if stride:
+            for side in 2:
+                var inner=pivot.get_node(OUTFITS[i]+"_Shoe"+str(side)).duplicate()
+                inner.name=OUTFITS[i]+"_Sock"+str(side)
+                inner.mesh=inner.mesh.duplicate()
+                for slot in inner.mesh.get_surface_count():
+                    var knit=inner.mesh.surface_get_material(slot).duplicate()
+                    knit.set_shader_parameter("motion",solver.tex)
+                    knit.set_shader_parameter("shoe",false)
+                    knit.set_shader_parameter("sock",true)
+                    knit.set_shader_parameter("tint",Color("ede1c8"))
+                    inner.mesh.surface_set_material(slot,knit)
+                pivot.add_child(inner)
+            var track=preload("res://stride.gd").new()
+            track.setup(OUTFITS[i],pivot,solver)
+            tracks.append(track)
 
 func pose(time):
     var t=fmod(time,6.)
@@ -179,12 +199,13 @@ func tick(action):
 
 func view(i):
     angle=i
-    cam.size=2.72
+    cam.size=3.18 if stride else 2.72
     for model in models:model.rotation.y=angles[i]
 
 func start():
     setup()
     var args=OS.get_cmdline_user_args()
+    stride=get_tree().get_meta("stride","--stride" in args)
     shoes=get_tree().get_meta("shoes","--shoes" in args or "--verify-shoes" in args)
     if shoes:
         if "--capture" in args:root.content_scale_size=Vector2i(3840,2160)
@@ -195,13 +216,16 @@ func start():
     load_outfits()
     print("Device ",RenderingServer.get_video_adapter_name()," meshes ",items.size())
     view(0)
+    if stride:
+        await locomotion(args)
+        return
     if "--verify" in OS.get_cmdline_user_args():
         verify_motion()
         return
     capture="--capture" in OS.get_cmdline_user_args()
     if not capture:
         var hint=Label.new()
-        hint.text="Tab   Footwear studio"
+        hint.text="G   Walk and run      Tab   Footwear studio"
         hint.position=Vector2(18,15)
         add_child(hint)
         playing=true
@@ -273,6 +297,12 @@ func verify_motion():
 
 func _physics_process(dt):
     if playing and not held:
+        if stride:
+            gait_time+=dt
+            if gait_time>=.05:
+                gait_time-=.05
+                advance_stride()
+            return
         clock+=dt
         tick(pose(clock))
 
@@ -284,7 +314,44 @@ func _input(event):
             get_tree().reload_current_scene()
             return
         if shoes:return
+        if event.keycode==KEY_G and not event.echo:
+            get_tree().set_meta("stride",not stride)
+            get_tree().reload_current_scene()
+            return
         if event.keycode==KEY_SPACE:held=not held
         if event.keycode in [KEY_1,KEY_2,KEY_3]:view(event.keycode-KEY_1)
         if event.keycode==KEY_F:
             for solver in solvers:solver.wind=Vector3.RIGHT*35 if solver.wind==Vector3.ZERO else Vector3.ZERO
+
+func advance_stride(record=false):
+    for track in tracks:track.advance(step_index,record)
+    step_index=(step_index+1)%35
+
+func locomotion(args):
+    studio.set_shader_parameter("spacing",1.4)
+    var path="res://../frames/live_walk/"
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+    if "--verify" in args:
+        for i in 35:advance_stride(true)
+        print("Verified 140 live outfit poses")
+        quit()
+        return
+    if "--capture" in args:
+        root.content_scale_size=Vector2i(3840,2160)
+        for f in 35:
+            advance_stride(true)
+            for a in 3:
+                view(a)
+                await RenderingServer.frame_post_draw
+                var pic=root.get_texture().get_image()
+                if pic.get_width()!=3840 or pic.save_jpg(path+"view%d_%03d.jpg"%[a,f],.99)!=OK:
+                    quit(1)
+                    return
+        quit()
+        return
+    var hint=Label.new()
+    hint.text="1–3   Camera     Space   Pause     G   Jump / crouch / turn     Tab   Footwear studio"
+    hint.position=Vector2(18,15)
+    add_child(hint)
+    advance_stride()
+    playing=true
