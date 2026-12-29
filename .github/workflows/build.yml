@@ -1,0 +1,33 @@
+name: Build and test Stitch
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Blender and Godot
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $b = "blender-5.1.2-windows-x64"
+          $g = "Godot_v4.5.1-stable_win64"
+          curl.exe -fsSL --retry 3 "https://download.blender.org/release/Blender5.1/$b.zip" -o blender.zip
+          if ($LASTEXITCODE) { exit 1 }
+          curl.exe -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/4.5.1-stable/$g.exe.zip" -o godot.zip
+          if ($LASTEXITCODE) { exit 1 }
+          Expand-Archive blender.zip tools
+          Expand-Archive godot.zip engine
+          "BLENDER=$PWD/tools/$b/blender.exe" >> $env:GITHUB_ENV
+          "GODOT=$PWD/engine/$g`_console.exe" >> $env:GITHUB_ENV
+      - run: python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stitch-packages
+          path: artifacts/*.zip
+          if-no-files-found: error

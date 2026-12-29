@@ -1,7 +1,10 @@
 # Stitch Studio 4.1
 
-Build the Blender extension from the repository root with
-`blender --command extension build --source-dir stitch`. Install the resulting ZIP through Blender's **Install from Disk** menu.
+GitHub Actions builds and tests both ZIPs on pushes, pull requests and manual runs. Download **stitch-packages** from a successful run and extract the outer archive. Install the inner `stitch_studio-4.1.0.zip` through Blender's **Install from Disk** menu. Extract `Stitch-Live41.zip` and import its project.godot in Godot.
+
+To reproduce the build, run `python build.py` with Blender 5.1.2 and Godot 4.5.1 on PATH as `blender` and `godot`, or set `BLENDER` and `GODOT` to absolute executable paths. Packages appear in `artifacts/` after both tests pass.
+
+Stitch Studio is licensed under [GPL-3.0-or-later](LICENSE). The MakeHuman base mesh and morphs retain their CC0 notices.
 
 The [live Godot demo](Live41/README.md) uses the four rest meshes in `Live41/`. The older [Godot playback project](Godot40/README.md) requires local GLB exports in `Godot40/outfits/`.
 
