@@ -1,6 +1,10 @@
-# Stitch Studio 4.1
+# Stitches — Atelier
 
-Stitch Studio includes a Blender extension for designing garments and a standalone Godot project for testing live cloth. You can use either one independently.
+<!-- Future cover image goes here. -->
+
+Draft and sew garments in **Blender**, or explore how cloth responds to movement in **Godot**. The two projects run independently. The Blender extension is currently listed as **Stitch Studio 4.1**.
+
+[Downloads](#downloads) · [Blender gallery](#blender-gallery) · [Godot live cloth](#godot-live-cloth) · [Build from source](#local-build)
 
 ## Downloads
 
@@ -9,17 +13,65 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 | Download | Purpose | How to use it |
 | --- | --- | --- |
 | **Stitch-Blender-4.1.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitch Studio. |
-| **Stitch-Godot-4.1.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](Live41/README.md). |
+| **Stitch-Godot-4.1.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
+
+## Blender gallery
+
+![A striped tee, rust dress and plaid skirt hanging on wooden hangers](docs/media/collection.jpg)
+
+| Neckline and stitching | Belts and jewellery |
+| :---: | :---: |
+| ![Close-up of a bound navy neckline, stitching and woven label](docs/media/neckline.jpg) | ![Leather belt with brass buckle, bracelets, rings and earrings](docs/media/accessories.jpg) |
+
+### Animated closures
+
+The jacket on the left uses a single control for zipper travel. On the right, each button has its own keyframes.
+
+![Two fitted jackets demonstrate zipper travel and individually animated buttons](docs/media/closures.gif)
+
+## Godot live cloth
+
+Watch the hoodie, zip jacket, cargo trousers and sleeved dress through a jump, crouch and turn. The demo calculates cloth motion at runtime from a single rest pose.
+
+![Front view of four outfits moving through the live cloth demo](docs/media/live-cloth.gif)
+
+| Jump · side view | Crouch · rear view |
+| :---: | :---: |
+| ![Four characters airborne in profile](docs/media/jump.jpg) | ![Rear view of the four outfits as the characters crouch](docs/media/crouch.jpg) |
+
+In the [Godot project](godot/live/README.md), use **1**, **2** and **3** to switch views, **Space** to pause and **F** to toggle a crosswind.
 
 ## Local build
 
-Run `python build.py` from the repository root with Python 3.11 or newer. Put Blender 5.1.2 and Godot 4.5.1 on PATH as `blender` and `godot`, or set `BLENDER` and `GODOT` to absolute executable paths. Both ZIPs appear in `artifacts/` after the tests pass.
+Run these commands from the repository root with Python 3.11 or newer. Install only the application needed for your target. Put its executable on PATH as `blender` or `godot`, or set `BLENDER` or `GODOT` to its absolute path.
+
+| Command | Required applications | Output in `artifacts/` |
+| --- | --- | --- |
+| `python build.py blender` | Blender 5.1.2 | Blender extension ZIP |
+| `python build.py godot` | Godot 4.5.1 | Live cloth project ZIP |
+| `python build.py` | Both | Both ZIPs after all checks pass |
+
+## Source layout
+
+| Directory | Contents |
+| --- | --- |
+| [blender/stitch](blender/stitch) | Installable extension and shared version manifest |
+| [blender/tests](blender/tests) | Blender tests, including the packaged wardrobe check |
+| [blender/examples](blender/examples) and [blender/assets](blender/assets) | Example scenes, mannequin and body morphs |
+| [blender/pipeline](blender/pipeline) | Motion sampling, fitting, export and verification scripts |
+| [godot/live](godot/live) | Current standalone Godot project and rest meshes |
+| [godot/playback](godot/playback) | Archived playback project requiring local GLB exports |
+| [godot/tools](godot/tools) | Rest data generation and playback verification and packaging |
+| [tools/media](tools/media) | Preview encoders |
+| [runtime](runtime) | Earlier cross-engine adapters and sample data |
+
+Run example scripts from the repository root so they can find local scenes and caches. For example, run `blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_stitch.py`. Archived tests may require earlier builds or generated scenes.
 
 ## Repository workflow and releases
 
 The repository owner handles all Git commits and pushes. Coding agents leave their edits unstaged for review and follow [AGENTS.md](AGENTS.md).
 
-[GitHub Actions](.github/workflows/build.yml) tests both packages on pushes, pull requests and manual runs. After a successful build on a push to `main` or a manual run on `main`, the workflow publishes both ZIPs under the version in the [Blender manifest](stitch/blender_manifest.toml). Existing releases stay unchanged. To publish updated files, the owner must bump the manifest version before pushing.
+[GitHub Actions](.github/workflows/build.yml) tests both packages on pushes, pull requests and manual runs. After a successful build on a push to `main` or a manual run on `main`, the workflow publishes both ZIPs under the version in the [Blender manifest](blender/stitch/blender_manifest.toml). Existing releases stay unchanged. To publish updated files, the owner must bump the manifest version before pushing.
 
 Downloads from the Actions page include an extra outer ZIP. Extract it once to get the same package provided directly on the Releases page.
 
@@ -27,7 +79,7 @@ Downloads from the Actions page include an extra outer ZIP. Extract it once to g
 
 Stitch Studio is licensed under [GPL-3.0-or-later](LICENSE). The MakeHuman base mesh and morphs retain their CC0 notices.
 
-The [live Godot demo](Live41/README.md) uses the four rest meshes in `Live41/`. The older [Godot playback project](Godot40/README.md) requires local GLB exports in `Godot40/outfits/`.
+The [live Godot demo](godot/live/README.md) uses the four rest meshes in `godot/live/`. The older [Godot playback project](godot/playback/README.md) requires local GLB exports in `godot/playback/outfits/`.
 
 Generated scenes, videos, archives, exports and test reports mentioned below are local build outputs. Keep optional distribution bundles in `artifacts/`. Leave intermediate files at the paths expected by the build scripts.
 
@@ -59,7 +111,7 @@ The intersection checks count triangle pairs across objects and self-intersectio
 
 ### Reproduce 4.0
 
-Start with the 3.9 sample arrays below or regenerate them using its first two steps. Run **inspect40.py** with **Fit37-cache.blend** to record the original trim. Run **custom40.py** and **motions40.py** in Blender background processes, then **make40.py** on **Fit37-cache.blend**. Run **audit40.py**, **export40.py** and **verify40.py** separately on **Game40.blend**. Run the Godot project with **-- --capture**, then **verify_engine40.py** in Blender and **encode40.py** with system Python and FFmpeg. Run **test_game40.py** on the original cache to check the installed archive. The 3.9 instructions and files below describe the earlier build.
+Start with the 3.9 sample arrays below or regenerate them using its first two steps. Run **blender/pipeline/inspect40.py** with **Fit37-cache.blend** to record the original trim. Run **blender/pipeline/custom40.py** and **blender/pipeline/motions40.py** in Blender background processes, then **blender/pipeline/make40.py** on **Fit37-cache.blend**. Run **blender/pipeline/audit40.py**, **blender/pipeline/export40.py** and **blender/pipeline/verify40.py** separately on **Game40.blend**. Run the Godot project with **-- --capture**, then **godot/tools/verify_engine40.py** in Blender and **tools/media/encode40.py** with system Python and FFmpeg. Run **blender/tests/test_game40.py** on the original cache to check the installed archive. The 3.9 instructions and files below describe the earlier build.
 
 ## Archived 3.9 · Fixed-topology game meshes
 
@@ -89,11 +141,11 @@ These are baked samples. The results do not certify subframes, positive separati
 
 Run from this repository in Blender 5.1.2 with the existing Fit37 cloth cache. Use background mode and Python exit code 1. Run these scripts in order.
 
-1. Load **Fit37-cache.blend** and run **sample_game.py**.
-2. In fresh Blender processes, run **solve39.py -- 17 103**, **finish39.py -- 17 103**, **stage39.py** and **trim39.py**. These stages write intermediate arrays in the ignored frames/game directory.
-3. Load **Fit37-cache.blend** and run **make39.py**. Load **Game39.blend** separately for **audit39.py**, **export39.py**, then **verify39.py**. The verifier changes scenes in memory.
-4. Render frames 17–102 of **Game39.blend** as PNGs with the output path **//frames/game39_###**. Run **encode39.ps1** with FFmpeg on PATH.
-5. For the packaged extension, run **test_game39.py** on **Fit37-cache.blend**, then **test_panels39.py** in a fresh Blender process. These cover the bake UI on frames 62–64 and all 774 stock panel samples respectively.
+1. Load **Fit37-cache.blend** and run **blender/pipeline/sample_game.py**.
+2. In fresh Blender processes, run **blender/pipeline/solve39.py -- 17 103**, **blender/pipeline/finish39.py -- 17 103**, **blender/pipeline/stage39.py** and **blender/pipeline/trim39.py**. These stages write intermediate arrays in the ignored frames/game directory.
+3. Load **Fit37-cache.blend** and run **blender/pipeline/make39.py**. Load **Game39.blend** separately for **blender/pipeline/audit39.py**, **blender/pipeline/export39.py**, then **blender/pipeline/verify39.py**. The verifier changes scenes in memory.
+4. Render frames 17–102 of **Game39.blend** as PNGs with the output path **//frames/game39_###**. Run **tools/media/encode39.ps1** with FFmpeg on PATH.
+5. For the packaged extension, run **blender/tests/test_game39.py** on **Fit37-cache.blend**, then **blender/tests/test_panels39.py** in a fresh Blender process. These cover the bake UI on frames 62–64 and all 774 stock panel samples respectively.
 
 ## Archived 3.7 · Fit and collision review
 
@@ -126,10 +178,10 @@ Fit37-checks.json records the first pass. The repair script adjusts the lining a
 Rebuild the motion study from this folder with the mannequin assets, a frames directory and Blender on the path. The PowerShell encoder requires FFmpeg and Segoe UI.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P catwalk.py -- --views --cache
-blender -b Fit37-cache.blend --python-exit-code 1 -P check_motion.py
-blender -b Fit37-review.blend --python-exit-code 1 -P repair_fit.py
-pwsh -File encode_fit.ps1
+blender -b --factory-startup --python-exit-code 1 -P blender/examples/catwalk.py -- --views --cache
+blender -b Fit37-cache.blend --python-exit-code 1 -P blender/examples/check_motion.py
+blender -b Fit37-review.blend --python-exit-code 1 -P blender/pipeline/repair_fit.py
+pwsh -File tools/media/encode_fit.ps1
 ```
 
 ## Archived 3.6 study
@@ -147,12 +199,12 @@ All five cloth meshes use body collision and self-collision. The tee is a separa
 To reproduce the three-view study in a working copy with the mannequin assets and an existing frames folder, run
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P catwalk.py -- --views --film
-blender -b ThreeViews.blend --python-exit-code 1 -P audit_views.py
-blender -b ThreeViews-baked.blend --python-exit-code 1 -P verify_views.py
+blender -b --factory-startup --python-exit-code 1 -P blender/examples/catwalk.py -- --views --film
+blender -b ThreeViews.blend --python-exit-code 1 -P blender/pipeline/audit_views.py
+blender -b ThreeViews-baked.blend --python-exit-code 1 -P blender/pipeline/verify_views.py
 ```
 
-The encoding script encode_views.ps1 uses FFmpeg and Windows Segoe UI. The Blender checks sample 12 frames. Body checks exclude trim meshes, shoes and pockets. Triangle counts do not measure penetration depth. In the supplied bake the hoodie and dress cleared the body in all 12 samples. The jacket at frame 65, cargos at 65 and 79 and tee at 75 and 94 have local crossings. See ThreeViews-checks.json for garment and body contacts and ThreeViews-self.json for nonadjacent face overlaps in the evaluated garment meshes. Enabled self-collision applies to the simulation cage. Subsequent smoothing, subdivision and projection can still create overlaps. Inspect the underarms, hood and knees before export.
+The encoding script tools/media/encode_views.ps1 uses FFmpeg and Windows Segoe UI. The Blender checks sample 12 frames. Body checks exclude trim meshes, shoes and pockets. Triangle counts do not measure penetration depth. In the supplied bake the hoodie and dress cleared the body in all 12 samples. The jacket at frame 65, cargos at 65 and 79 and tee at 75 and 94 have local crossings. See ThreeViews-checks.json for garment and body contacts and ThreeViews-self.json for nonadjacent face overlaps in the evaluated garment meshes. Enabled self-collision applies to the simulation cage. Subsequent smoothing, subdivision and projection can still create overlaps. Inspect the underarms, hood and knees before export.
 
 ### Previous three-quarter study
 
@@ -169,9 +221,9 @@ The Stride scene uses four adult MakeHuman morphs and keyframed, in-place stride
 To regenerate from this folder with Blender 5.1 and the example mannequin assets, create a frames directory and run
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P catwalk.py -- --studio --film
-blender -b Stride.blend --python-exit-code 1 -P stride_stills.py
-blender -b Stride.blend --python-exit-code 1 -P test_stride.py
+blender -b --factory-startup --python-exit-code 1 -P blender/examples/catwalk.py -- --studio --film
+blender -b Stride.blend --python-exit-code 1 -P blender/examples/stride_stills.py
+blender -b Stride.blend --python-exit-code 1 -P blender/tests/test_stride.py
 ```
 
 The movie uses Workbench for the animation. The detail views use Cycles. The walk and run are procedural demonstration poses. Test the target skeleton, movement and fabric settings for each character.
@@ -183,7 +235,7 @@ The movie uses Workbench for the animation. The detail views use Cycles. The wal
 3. Choose **Attach collar and welts** on fitted tops for optional surface-bound trim. Welts are decorative. For a working pocket use the original pocket sewing tools. Add details before rigging the opening. Choose a smaller or larger **Teeth and pull scale** in Cloth closures. Tape width and pitch remain independent.
 4. Under Buttons, cuffs & ties, choose Button and a custom mesh facing local −Y. Diameter normalizes its width or height and the back is aligned to the cloth. Each button receives a copy of the evaluated mesh. Select existing buttons and click **Update selected buttons** to replace their geometry without changing closure channels. Clear the mesh field to regenerate standard buttons. Edit individual mesh copies in Edit Mode.
 
-Play **AutoFit.blend** from frame 1 or watch AutoFit.mp4 (`AutoFit.mp4`). These four cases use [MakeHuman CC0 adult body morphs](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails) on one base topology. Their source headers retain the credits. Run Blender in background with `-P range_motion.py -- --film --check-all` from this folder to reproduce the rigs, garments and tests. The rows in autofit_checks.json list frame, zip jacket, dress, tee and button jacket. Counts measure evaluated garment/body triangle overlaps, excluding separate trim and self-intersections. Use `-P range_review.py` for studio lighting. Body shape, topology, normals, motion and rig quality can change the outcome.
+Play **AutoFit.blend** from frame 1 or watch AutoFit.mp4 (`AutoFit.mp4`). These four cases use [MakeHuman CC0 adult body morphs](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails) on one base topology. Their source headers retain the credits. Run Blender in background with `-P blender/examples/range_motion.py -- --film --check-all` from this folder to reproduce the rigs, garments and tests. The rows in autofit_checks.json list frame, zip jacket, dress, tee and button jacket. Counts measure evaluated garment/body triangle overlaps, excluding separate trim and self-intersections. Use `-P blender/examples/range_review.py` for studio lighting. Body shape, topology, normals, motion and rig quality can change the outcome.
 
 ## Interactive runtime
 
@@ -195,7 +247,7 @@ Original and fitted jackets at frame 44 (`Fit-comparison.png`)
 
 Play **Fitted.blend** from frame 1 or watch Fitted.mp4 (`Fitted.mp4`). Frame 44 shows the closed garments. See the side and back views (`Fit-angles.png`). This example uses custom mesh edits after sewing, before adding the animated closures. It is specific to the included MakeHuman mannequin. The mannequin stays in an A-pose, with a slight adjustment to forearm depth from the original demo.
 
-Run Blender from the repository with `blender -b --factory-startup -P fitted_demo.py` to rebuild the example. The torso and sleeve measurements in `tailor` are in metres. Run `blender -b -t 6 --factory-startup -P fit_views.py -- --film` for playback and surface checks. Each row of `fit_checks.json` records frame number, zip jacket/body face intersections and button jacket/body face intersections. This test excludes separate hardware and cloth self-intersections. Omit `-- --film` for the Cycles views.
+Run Blender from the repository with `blender -b --factory-startup -P blender/examples/fitted_demo.py` to rebuild the example. The torso and sleeve measurements in `tailor` are in metres. Run `blender -b -t 6 --factory-startup -P blender/pipeline/fit_views.py -- --film` for playback and surface checks. Each row of `fit_checks.json` records frame number, zip jacket/body face intersections and button jacket/body face intersections. This test excludes separate hardware and cloth self-intersections. Omit `-- --film` for the Cycles views.
 
 ## Animate an opening
 
@@ -308,5 +360,5 @@ For male or female avatars use an upright T-pose, place the cursor at waist cent
 
 Developed and tested in Blender 5.1.2. The extension targets Blender 5.1 and later. Interactive mouse drawing and Blender 5.3 have not been verified. The example and tests exercise Blender's native solver. There is no separate real-time 2D simulation window.
 
-Run blender -b --factory-startup --python-exit-code 1 -P test_freeform.py from this directory. Repeat with test_stitch.py, test_tools.py, test_accessories.py, test_atelier.py and test_reopen.py. Build with blender --command extension build --source-dir stitch.
+Run blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_freeform.py from this directory. Repeat with blender/tests/test_stitch.py, blender/tests/test_tools.py, blender/tests/test_accessories.py, blender/tests/test_atelier.py and blender/tests/test_reopen.py. Build with blender --command extension build --source-dir stitch.
 

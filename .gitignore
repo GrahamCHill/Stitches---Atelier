@@ -26,7 +26,7 @@ frames/
 /Game38/*.json
 /Game39/
 /Game40/*.json
-/Godot40/outfits/*.glb
-/Godot40/outfits/*.fbx
-/Live41/results.json
+/godot/playback/outfits/*.glb
+/godot/playback/outfits/*.fbx
+/godot/live/results.json
 .godot/
