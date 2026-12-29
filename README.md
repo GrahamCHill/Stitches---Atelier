@@ -1,8 +1,19 @@
 # Stitch Studio 4.1
 
-GitHub Actions builds and tests both ZIPs on pushes, pull requests and manual runs. Download **stitch-packages** from a successful run and extract the outer archive. Install the inner `stitch_studio-4.1.0.zip` through Blender's **Install from Disk** menu. Extract `Stitch-Live41.zip` and import its project.godot in Godot.
+## [Download the latest release](https://github.com/GrahamCHill/Blender-Clothing/releases/latest)
 
-To reproduce the build, run `python build.py` with Blender 5.1.2 and Godot 4.5.1 on PATH as `blender` and `godot`, or set `BLENDER` and `GODOT` to absolute executable paths. Packages appear in `artifacts/` after both tests pass.
+Choose the ZIP for your application under **Assets**. GitHub's source archives are for developers.
+
+| Download | Purpose | How to use it |
+| --- | --- | --- |
+| **Stitch-Blender-4.1.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitch Studio. |
+| **Stitch-Godot-4.1.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](Live41/README.md). |
+
+## Builds and releases
+
+GitHub Actions tests both packages on pushes, pull requests and manual runs. A successful push or manual run on `main` publishes a release for the version in [the manifest](stitch/blender_manifest.toml). Bump that version to publish new files. Existing releases stay unchanged. Each Actions artifact wraps its installable ZIP in an extra archive.
+
+To reproduce the build, run `python build.py` with Python 3.11 or newer, Blender 5.1.2 and Godot 4.5.1 on PATH as `blender` and `godot`, or set `BLENDER` and `GODOT` to absolute executable paths. Packages appear in `artifacts/` after both tests pass.
 
 Stitch Studio is licensed under [GPL-3.0-or-later](LICENSE). The MakeHuman base mesh and morphs retain their CC0 notices.
 

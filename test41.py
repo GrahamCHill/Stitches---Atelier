@@ -1,6 +1,9 @@
 import bpy,sys,os,zipfile,tempfile
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
-    zipfile.ZipFile("stitch_studio-4.1.0.zip").extractall(os.path.join(root,'stitch'))
+    from pathlib import Path
+    archive, = Path.cwd().glob("stitch_studio-*.zip")
+    with zipfile.ZipFile(archive) as package:
+        package.extractall(os.path.join(root,'stitch'))
     sys.path.insert(0,root)
     import stitch
     stitch.register()

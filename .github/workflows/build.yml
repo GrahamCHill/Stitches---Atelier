@@ -4,6 +4,8 @@ permissions:
   contents: read
 jobs:
   packages:
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -25,9 +27,51 @@ jobs:
           Expand-Archive godot.zip engine
           "BLENDER=$PWD/tools/$b/blender.exe" >> $env:GITHUB_ENV
           "GODOT=$PWD/engine/$g`_console.exe" >> $env:GITHUB_ENV
-      - run: python build.py
+      - name: Build Blender extension and Godot project, then test both
+        id: build
+        run: python build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: stitch-packages
-          path: artifacts/*.zip
+          name: Stitch-Blender
+          path: artifacts/Stitch-Blender-${{ steps.build.outputs.version }}.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stitch-Godot
+          path: artifacts/Stitch-Godot-${{ steps.build.outputs.version }}.zip
+          if-no-files-found: error
+
+  release:
+    needs: packages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release-${{ needs.packages.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Stitch-*
+          merge-multiple: true
+      - name: Publish the tested Blender and Godot downloads once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.packages.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Bump the manifest version for a new release."
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" \
+            --title "Stitch Studio $VERSION" \
+            --notes "### Blender extension
+          Install Stitch-Blender-$VERSION.zip directly in Blender 5.1 via Preferences > Add-ons > Install from Disk. Leave the ZIP intact.
+
+          ### Godot project
+          Extract Stitch-Godot-$VERSION.zip and import project.godot in Godot 4.5.1. Press F5 to run the live cloth demo." \
+            "Stitch-Blender-$VERSION.zip" "Stitch-Godot-$VERSION.zip"
