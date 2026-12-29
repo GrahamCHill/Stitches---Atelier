@@ -2,6 +2,8 @@
 """Bake evaluated surfaces into independent engine meshes with optional morph clips."""
 from pathlib import Path
 import bpy
+from .game_fit import topology,audit_selection
+from .game_bake import STITCH_OT_clearance
 
 
 def bake(ctx,roots,fmt,folder,animate,stride):
@@ -10,9 +12,12 @@ def bake(ctx,roots,fmt,folder,animate,stride):
     active=ctx.object
     frame=sc.frame_current
     copies={}
+    signatures={}
     materials=[]
     sources=list(dict.fromkeys(o for root in roots for o in [root,*root.children_recursive]
                                if o.type=='MESH' and not o.hide_render and o.visible_get()))
+    if animate and any(o.get('stitch_render_surface') or o.get('shell') for o in sources):
+        raise ValueError('Select the fixed-topology source for animated export')
     if not sources:
         raise ValueError("Select visible mesh garments")
     if not folder or (folder.startswith('//') and not bpy.data.filepath):
@@ -39,6 +44,10 @@ def bake(ctx,roots,fmt,folder,animate,stride):
             dg=ctx.evaluated_depsgraph_get()
             for src in sources:
                 ev=src.evaluated_get(dg)
+                if animate:
+                    sig=topology(ev.data)
+                    if signatures.setdefault(src,sig)!=sig:
+                        raise ValueError(f'{src.name} changes face connectivity at frame {f}')
                 if src not in copies:
                     mesh=bpy.data.meshes.new_from_object(ev,depsgraph=dg)
                     ob=bpy.data.objects.new(src.name+' • game',mesh)
@@ -52,6 +61,10 @@ def bake(ctx,roots,fmt,folder,animate,stride):
                             materials.append(simple)
                             simple.diffuse_color=m.diffuse_color
                             simple.roughness=.8
+                            simple.use_nodes=True
+                            bs=simple.node_tree.nodes.get('Principled BSDF')
+                            bs.inputs['Base Color'].default_value=simple.diffuse_color
+                            bs.inputs['Roughness'].default_value=simple.roughness
                             mesh.materials[idx]=simple
                     if animate:
                         ob.shape_key_add(name='Basis')
@@ -88,7 +101,7 @@ def bake(ctx,roots,fmt,folder,animate,stride):
         if fmt=='GLB':
             result=bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',use_selection=True,
                     export_animations=animate,export_animation_mode='SCENE',export_morph=animate,
-                    export_anim_scene_split_object=False,export_morph_normal=False,export_extras=False)
+                    export_anim_scene_split_object=False,export_morph_normal=animate,export_extras=False)
         elif fmt=='FBX':
             result=bpy.ops.export_scene.fbx(filepath=str(path),use_selection=True,add_leaf_bones=False,
                     use_mesh_modifiers=False,bake_anim=animate,bake_anim_use_all_actions=False,
@@ -136,6 +149,20 @@ class STITCH_OT_game_export(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class STITCH_OT_check_game(bpy.types.Operator):
+    bl_idname='stitch.audit_game'
+    bl_label='Check selected meshes on every frame'
+    bl_description='Include avatar and accessories in selection. Writes triangle pair counts to a Blender text block'
+    def execute(self,ctx):
+        try:
+            name,count=audit_selection(ctx)
+        except (ValueError,RuntimeError) as error:
+            self.report({'ERROR'},str(error))
+            return {'CANCELLED'}
+        self.report({'WARNING'} if count else {'INFO'},f'{count} frames with contacts. See {name}')
+        return {'FINISHED'}
+
+
 class STITCH_PT_game_export(bpy.types.Panel):
     bl_label='Game export'
     bl_category='Stitch'
@@ -153,8 +180,10 @@ class STITCH_PT_game_export(bpy.types.Panel):
             if s.engine_clip:
                 ui.prop(s,'engine_step')
                 ui.label(text='Scene range • constant topology')
+        ui.operator('stitch.bake_clearance')
+        ui.operator('stitch.audit_game')
         ui.operator('stitch.engine_export')
         ui.operator('stitch.export_live')
 
 
-classes=(STITCH_OT_game_export,STITCH_PT_game_export)
+classes=(STITCH_OT_clearance,STITCH_OT_check_game,STITCH_OT_game_export,STITCH_PT_game_export)

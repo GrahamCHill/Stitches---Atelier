@@ -1,10 +1,83 @@
-# Stitch Studio 3.7 · Fit and collision review
+# Stitch Studio 4.1
+
+Build the Blender extension from the repository root with
+`blender --command extension build --source-dir stitch`. Install the resulting ZIP through Blender's **Install from Disk** menu.
+
+The [live Godot demo](Live41/README.md) uses the four rest meshes in `Live41/`. The older [Godot playback project](Godot40/README.md) requires local GLB exports in `Godot40/outfits/`.
+
+Generated scenes, videos, archives, exports and test reports mentioned below are local build outputs. Keep optional distribution bundles in `artifacts/`. Leave intermediate files at the paths expected by the build scripts.
+
+## Archived 4.0 · Original trim and Godot playback
+
+Install Stitch Studio (`stitch_studio-4.0.0.zip`) · Watch in Godot (`Game40.mp4`) · Run the Godot project (`Stitch-Godot40.zip`) · Animated Blender scene (`Game40.blend`) · FBX files (`Game40-FBX.zip`)
+
+Four outfits in Godot from the front, side and back (`Game40.gif`)
+
+### Work with original trim
+
+In Blender 5.1, install the new archive and open **Stitch → Game export → Bake corrected game copy** on a fitted source pattern. Select **Follow original trim** and enable **Shape gussets, collar, hood and hem**. Enable **Bake scene range** after trying a frame. Isolate the selected result to see it without the source garment. Check the **Stitch clearance.json** text block for contacts. Include other layers and shoes in the selection for a separate full outfit audit.
+
+This version retains the existing hood cords, eyelets, aglets, fabric patches, piping, flaps, welts, snaps, collar bindings, slider, tapes and teeth. It moves vertices and spaces the connected parts individually. The tested assets have the same vertex counts, triangulation, material assignment and UVs as the original patterns and trim in **Fit37-cache.blend**. The smaller replacement panels remain optional. The reference rebuild also includes the tee and trouser layering and shoe fit from the previous study.
+
+Specialized correction supports the original Stitch layouts in the example. Unrecognized mesh layouts and animated closures use the general displacement transfer. Check new combinations separately. The demonstration uses a fixed closed zipper. No surface is masked on any of the four avatars.
+
+### Run the test scene
+
+Open the project in Stitch-Godot40.zip (`Stitch-Godot40.zip`) with Godot 4.5.1 and press **F5**. Press **1**, **2**, **3** for the three views and **W**, **R**, **B**, **T** for the four motions. Space pauses. Left and right step through the frames. The video shows each angle with the four outfits, then each outfit in all three views.
+
+The walk transitions into a run over frames 17–102. Frames 103–134 add a forward bow, and 135–174 add a torso turn. The two stress tests use coordinated deformation of the body and garments from a planted stride pose. Godot plays the 20 fps morph clips. These are large inspection assets. For real-time cloth response to arbitrary game actions, a runtime solver or a separate rigging workflow is still needed.
+
+### Results and limits
+
+The Blender report (`Game40/contacts.json`) covers every sample and keeps 107,024 original body triangles. The Godot report (`Game40/godot.json`) uses imported surface data and AnimationPlayer weights collected on a GeForce RTX 3060. Each of the 158 samples was captured at three angles. The geometry check evaluates one copy per pose before camera rotation. It compares triangle connectivity across material and UV splits and checks for intersections in those positions. All 26 meshes passed. Maximum vertex deviation from the source was below 0.0017 mm. The round-trip report (`Game40/roundtrip.json`) covers all four GLBs and four FBXs reimported in Blender. Only GLB playback was tested in Godot.
+
+The intersection checks count triangle pairs across objects and self-intersections between faces without a shared vertex. They exclude avatar self-contact. They do not certify subframes, a minimum clearance or every custom design.
+
+### Reproduce 4.0
+
+Start with the 3.9 sample arrays below or regenerate them using its first two steps. Run **inspect40.py** with **Fit37-cache.blend** to record the original trim. Run **custom40.py** and **motions40.py** in Blender background processes, then **make40.py** on **Fit37-cache.blend**. Run **audit40.py**, **export40.py** and **verify40.py** separately on **Game40.blend**. Run the Godot project with **-- --capture**, then **verify_engine40.py** in Blender and **encode40.py** with system Python and FFmpeg. Run **test_game40.py** on the original cache to check the installed archive. The 3.9 instructions and files below describe the earlier build.
+
+## Archived 3.9 · Fixed-topology game meshes
+
+Install the Blender extension (`stitch_studio-3.9.0.zip`) · Watch the walkthrough (`Game39.mp4`) · Open the animated scene (`Game39.blend`) · GLB and FBX outfits (`Game39-exports.zip`)
+
+Hoodie, jacket, cargo trousers with a tee and sleeved dress walking and running (`Game39.gif`)
+
+### Bake a fitted pattern
+
+Install the 3.9 archive in Blender 5.1 using **Preferences → Add-ons → Install from Disk**. Select a fitted Stitch source garment with a **Fit | Clearance** avatar. Open **Stitch → Game export → Bake corrected game copy**. Try the current frame before enabling **Bake scene range**. Cache cloth first and use one Blender unit per metre. The operator samples world-space positions, preserves the source pattern triangles and makes an independent copy with linear morph targets. Use Local View on the selected copies to inspect them. The originals remain in place.
+
+- **Stock game panels** builds the trim used in the film. The jacket has a closed zip and the pocket flaps and hardware are integrated into the panels. Stock panels are designed for the reference cuts. A short or greatly reshaped pattern may have insufficient space for them.
+- **Follow original trim** transfers existing attachments with the fabric displacement. It preserves custom geometry, including any existing overlaps. The original jacket detail set produced a contact warning in the frame 63 test.
+- **Garment only** keeps the corrected pattern separate from all accessories.
+
+Check **Stitch clearance.json** in Blender's Text Editor for contact counts. An operator warning means the copy needs review. The single-garment tool checks one avatar, one garment and its trim. Include neighboring layers and footwear when running **Check selected meshes on every frame**. This separate selection tool also checks selected avatars against themselves.
+
+### What was verified
+
+The scene audit (`Game39/contacts.json`) covers frames 17–102 at 20 fps. The same 26 evaluated meshes are instanced for the side and rear cameras. The garment and shoe triangle indices match their original patterns. Nine trim meshes were rebuilt once with fixed triangles. No body masks or per-frame remeshing are used. All 107,024 body triangles remain, with a maximum coordinate change of 0.000000060 m from sampling precision. The reference build also fits the tee over the cargo waist, shortens the trouser hems and shapes the shoe openings for this cast.
+
+The check found zero triangle crossings in 27,950 object-pair tests and 1,892 garment, trim and shoe self-tests. Self-tests skip faces sharing a vertex. Avatar self-contact is outside the clothing test. The export check (`Game39/roundtrip.json`) reimports all four GLBs and four FBXs in Blender, matches oriented triangles across UV and material splits and checks every vertex and collision pair again within each outfit. The largest position error was under 0.00031 mm.
+
+These are baked samples. The results do not certify subframes, positive separation distances, new actions or game-engine runtimes. The film uses Workbench shading on the game tracks. The previous remeshed preview is archived below.
+
+### Reproduce the reference build
+
+Run from this repository in Blender 5.1.2 with the existing Fit37 cloth cache. Use background mode and Python exit code 1. Run these scripts in order.
+
+1. Load **Fit37-cache.blend** and run **sample_game.py**.
+2. In fresh Blender processes, run **solve39.py -- 17 103**, **finish39.py -- 17 103**, **stage39.py** and **trim39.py**. These stages write intermediate arrays in the ignored frames/game directory.
+3. Load **Fit37-cache.blend** and run **make39.py**. Load **Game39.blend** separately for **audit39.py**, **export39.py**, then **verify39.py**. The verifier changes scenes in memory.
+4. Render frames 17–102 of **Game39.blend** as PNGs with the output path **//frames/game39_###**. Run **encode39.ps1** with FFmpeg on PATH.
+5. For the packaged extension, run **test_game39.py** on **Fit37-cache.blend**, then **test_panels39.py** in a fresh Blender process. These cover the bake UI on frames 62–64 and all 774 stock panel samples respectively.
+
+## Archived 3.7 · Fit and collision review
 
 Install **stitch_studio-3.7.0.zip** from Blender Preferences → Add-ons → Install from Disk. Enable Stitch Studio, open the 3D viewport sidebar and select Stitch. The reference scene uses Blender 5.1.2, meters, Z up, facing −Y.
 
-![Walking and running, front, side and back](Fit37.gif)
+Walking and running, front, side and back (`Fit37.gif`)
 
-[Watch the seven sequences](Fit37.mp4) · [Playback](Fit37-playback.blend) · [Editable before simulation](Fit37.blend) · [Fixed-topology cloth cache](Fit37-cache.blend)
+Watch the seven sequences (`Fit37.mp4`) · Playback (`Fit37-playback.blend`) · Editable before simulation (`Fit37.blend`) · Fixed-topology cloth cache (`Fit37-cache.blend`)
 
 ### Adjust the silhouette
 
@@ -18,7 +91,7 @@ The render surface uses a variable-topology voxel remesh. It can soften small fe
 
 ### Verification
 
-Use **Check current frame** on a render surface. Select another mesh in **Check against** to include an extra layer. The full study checks frames 17 through 102 inclusive at 20 fps in Blender. The side and back views instance the front row at different angles. Each frame in [the final log](Fit37-verified.json) lists three counts per garment in this order
+Use **Check current frame** on a render surface. Select another mesh in **Check against** to include an extra layer. The full study checks frames 17 through 102 inclusive at 20 fps in Blender. The side and back views instance the front row at different angles. Each frame in the final log (`Fit37-verified.json`) lists three counts per garment in this order
 
 1. Intersections between nonadjacent faces of the evaluated render surface.
 2. Intersections with the corresponding unmasked avatar.
@@ -39,9 +112,9 @@ pwsh -File encode_fit.ps1
 
 Install **stitch_studio-3.6.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
 
-![Front, side and back](ThreeViews.gif)
+Front, side and back (`ThreeViews.gif`)
 
-[Watch all seven views](ThreeViews.mp4) · [Editable scene](ThreeViews.blend) · [Baked playback](ThreeViews-baked.blend)
+Watch all seven views (`ThreeViews.mp4`) · Editable scene (`ThreeViews.blend`) · Baked playback (`ThreeViews-baked.blend`)
 
 All three rows show the same simulation. Edit the source collections in the top row. Collection instances rotate those meshes into profile and rear views. The lower rows do not need separate caches. The video shows the three full lineups, followed by each outfit from three directions.
 
@@ -59,7 +132,7 @@ The encoding script encode_views.ps1 uses FFmpeg and Windows Segoe UI. The Blend
 
 ### Previous three-quarter study
 
-[Full motion study](Stride.mp4) · [Editable scene](Stride.blend)
+Full motion study (`Stride.mp4`) · Editable scene (`Stride.blend`)
 
 ## Soft drape and shaping
 
@@ -86,7 +159,7 @@ The movie uses Workbench for the animation. The detail views use Cycles. The wal
 3. Choose **Attach collar and welts** on fitted tops for optional surface-bound trim. Welts are decorative. For a working pocket use the original pocket sewing tools. Add details before rigging the opening. Choose a smaller or larger **Teeth and pull scale** in Cloth closures. Tape width and pitch remain independent.
 4. Under Buttons, cuffs & ties, choose Button and a custom mesh facing local −Y. Diameter normalizes its width or height and the back is aligned to the cloth. Each button receives a copy of the evaluated mesh. Select existing buttons and click **Update selected buttons** to replace their geometry without changing closure channels. Clear the mesh field to regenerate standard buttons. Edit individual mesh copies in Edit Mode.
 
-Play **AutoFit.blend** from frame 1 or watch [AutoFit.mp4](AutoFit.mp4). These four cases use [MakeHuman CC0 adult body morphs](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails) on one base topology. Their source headers retain the credits. Run Blender in background with `-P range_motion.py -- --film --check-all` from this folder to reproduce the rigs, garments and tests. The rows in autofit_checks.json list frame, zip jacket, dress, tee and button jacket. Counts measure evaluated garment/body triangle overlaps, excluding separate trim and self-intersections. Use `-P range_review.py` for studio lighting. Body shape, topology, normals, motion and rig quality can change the outcome.
+Play **AutoFit.blend** from frame 1 or watch AutoFit.mp4 (`AutoFit.mp4`). These four cases use [MakeHuman CC0 adult body morphs](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails) on one base topology. Their source headers retain the credits. Run Blender in background with `-P range_motion.py -- --film --check-all` from this folder to reproduce the rigs, garments and tests. The rows in autofit_checks.json list frame, zip jacket, dress, tee and button jacket. Counts measure evaluated garment/body triangle overlaps, excluding separate trim and self-intersections. Use `-P range_review.py` for studio lighting. Body shape, topology, normals, motion and rig quality can change the outcome.
 
 ## Interactive runtime
 
@@ -94,9 +167,9 @@ Use **Game export → Export interactive cloth** to write a base simulation mesh
 
 ## Fitted jacket example
 
-![Original and fitted jackets at frame 44](Fit-comparison.png)
+Original and fitted jackets at frame 44 (`Fit-comparison.png`)
 
-Play **Fitted.blend** from frame 1 or watch [Fitted.mp4](Fitted.mp4). Frame 44 shows the closed garments. See the [side and back views](Fit-angles.png). This example uses custom mesh edits after sewing, before adding the animated closures. It is specific to the included MakeHuman mannequin. The mannequin stays in an A-pose, with a slight adjustment to forearm depth from the original demo.
+Play **Fitted.blend** from frame 1 or watch Fitted.mp4 (`Fitted.mp4`). Frame 44 shows the closed garments. See the side and back views (`Fit-angles.png`). This example uses custom mesh edits after sewing, before adding the animated closures. It is specific to the included MakeHuman mannequin. The mannequin stays in an A-pose, with a slight adjustment to forearm depth from the original demo.
 
 Run Blender from the repository with `blender -b --factory-startup -P fitted_demo.py` to rebuild the example. The torso and sleeve measurements in `tailor` are in metres. Run `blender -b -t 6 --factory-startup -P fit_views.py -- --film` for playback and surface checks. Each row of `fit_checks.json` records frame number, zip jacket/body face intersections and button jacket/body face intersections. This test excludes separate hardware and cloth self-intersections. Omit `-- --film` for the Cycles views.
 
@@ -117,7 +190,7 @@ Select the garment meshes and open **Stitch → Game export**. Choose the folder
 - **OBJ** exports a triangulated snapshot with a material library. For animated assets try FBX in Unity or Unreal with blend shapes or morph targets enabled, or GLB in Godot. In raylib verify morph support in your loader or use a snapshot. SDL2 and SDL3 projects need a 3D asset loader and renderer with morph playback for the clip.
 - This exports evaluated geometry. It does not transfer live Blender physics, armatures, pin controls or shader graphs. Atelier materials use base colors. Bake textures separately for woven details. Check import scale, winding and animation support in your target engine. Tests cover Blender export and reimport.
 
-![Two live jackets at frame 12](Closures.png)
+Two live jackets at frame 12 (`Closures.png`)
 
 ## Fixed sewing-spring closures
 

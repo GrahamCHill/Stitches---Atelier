@@ -34,7 +34,7 @@ class StitchSettings(bpy.types.PropertyGroup):
         description="Split each simulated face into four and correct penetration on each pass. Choose before attaching trim")
     engine_format: EnumProperty(name="Format",items=[('GLB','glTF binary (.glb)',''),('FBX','FBX',''),('OBJ','Wavefront OBJ','')])
     engine_clip: bpy.props.BoolProperty(name="Bake morph animation",default=False)
-    engine_step: IntProperty(name="Sample every N frames",default=3,min=1,max=120)
+    engine_step: IntProperty(name="Sample every N frames",default=1,min=1,max=120)
     engine_separate: bpy.props.BoolProperty(name="Separate file per garment",default=True)
     fabric: bpy.props.FloatVectorProperty(name="Fabric",subtype='COLOR',size=3,min=0,max=1,default=(.07,.13,.17))
     hem: FloatProperty(name="Binding (mm)",default=18,min=3,max=45)
@@ -415,7 +415,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-classes = shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+from . import wardrobe
+classes = wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 
