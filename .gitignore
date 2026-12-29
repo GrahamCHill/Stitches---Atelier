@@ -1,5 +1,32 @@
+# Blender and Python
 __pycache__/
 *.py[cod]
 *.blend[0-9]*
 blendcache_*/
 frames/
+
+# Local builds, rendered previews and exports
+/artifacts/
+*.zip
+/*.blend
+/*.png
+/*.gif
+/*.mp4
+/Runway.fbx
+/Runway.glb
+
+# Generated checks and game exports
+/*-checks.json
+/*-verified.json
+/*_checks.json
+/ThreeViews-self.json
+/hang[0-9]*.json
+/Game38/*.fbx
+/Game38/*.glb
+/Game38/*.json
+/Game39/
+/Game40/*.json
+/Godot40/outfits/*.glb
+/Godot40/outfits/*.fbx
+/Live41/results.json
+.godot/
