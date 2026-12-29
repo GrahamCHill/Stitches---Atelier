@@ -1,19 +1,29 @@
 # Stitch Studio 4.1
 
-## [Download the latest release](https://github.com/GrahamCHill/Blender-Clothing/releases/latest)
+Stitch Studio includes a Blender extension for designing garments and a standalone Godot project for testing live cloth. You can use either one independently.
 
-Choose the ZIP for your application under **Assets**. GitHub's source archives are for developers.
+## Downloads
+
+Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases) and choose the ZIP for your application under **Assets**. If no release is available yet, follow the [local build instructions](#local-build) below.
 
 | Download | Purpose | How to use it |
 | --- | --- | --- |
 | **Stitch-Blender-4.1.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitch Studio. |
 | **Stitch-Godot-4.1.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](Live41/README.md). |
 
-## Builds and releases
+## Local build
 
-GitHub Actions tests both packages on pushes, pull requests and manual runs. A successful push or manual run on `main` publishes a release for the version in [the manifest](stitch/blender_manifest.toml). Bump that version to publish new files. Existing releases stay unchanged. Each Actions artifact wraps its installable ZIP in an extra archive.
+Run `python build.py` from the repository root with Python 3.11 or newer. Put Blender 5.1.2 and Godot 4.5.1 on PATH as `blender` and `godot`, or set `BLENDER` and `GODOT` to absolute executable paths. Both ZIPs appear in `artifacts/` after the tests pass.
 
-To reproduce the build, run `python build.py` with Python 3.11 or newer, Blender 5.1.2 and Godot 4.5.1 on PATH as `blender` and `godot`, or set `BLENDER` and `GODOT` to absolute executable paths. Packages appear in `artifacts/` after both tests pass.
+## Repository workflow and releases
+
+The repository owner handles all Git commits and pushes. Coding agents leave their edits unstaged for review and follow [AGENTS.md](AGENTS.md).
+
+[GitHub Actions](.github/workflows/build.yml) tests both packages on pushes, pull requests and manual runs. After a successful build on a push to `main` or a manual run on `main`, the workflow publishes both ZIPs under the version in the [Blender manifest](stitch/blender_manifest.toml). Existing releases stay unchanged. To publish updated files, the owner must bump the manifest version before pushing.
+
+Downloads from the Actions page include an extra outer ZIP. Extract it once to get the same package provided directly on the Releases page.
+
+## License and example assets
 
 Stitch Studio is licensed under [GPL-3.0-or-later](LICENSE). The MakeHuman base mesh and morphs retain their CC0 notices.
 
