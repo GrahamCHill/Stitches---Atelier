@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fit the individual islands of original Stitch accessories. No new faces."""
+"""Fit the individual islands of original garment accessories. No new faces."""
 import numpy as np
 from .trim_fit import Surface, front
 from .tailor_motion import unit
@@ -293,7 +293,7 @@ def fit_original(cut,kind,src,ids,p,t,a):
 
 
 def original_layout(source, child, cut, triangles):
-    """Identify editable Stitch sweeps by their connected ring structure.
+    """Identify editable accessory sweeps by their connected ring structure.
 
     Unknown layouts and animated fasteners keep the general displacement binding.
     Never assume an arbitrary imported mesh has a particular sweep order.

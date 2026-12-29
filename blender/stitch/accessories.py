@@ -230,7 +230,7 @@ class Builder:
 
     def build(self,ctx,guide=None,*,name=None,materials=None):
         from . import create
-        ob=create(ctx,"Stitch • "+(name or dict(STYLES)[self.s.kind]),self.pts,self.faces,
+        ob=create(ctx,"Stitches — Atelier • "+(name or dict(STYLES)[self.s.kind]),self.pts,self.faces,
                   guide.matrix_world.translation if guide else (0,0,0))
         mesh=ob.data
         metal={'GOLD':(.86,.50,.16),'SILVER':(.78,.82,.89),'BLACK':(.12,.14,.17)}[self.s.metal]
@@ -412,7 +412,7 @@ class STITCH_OT_accessory(bpy.types.Operator):
 
 class STITCH_PT_accessories(bpy.types.Panel):
     bl_label="Belts & Jewelry"
-    bl_category="Stitch"
+    bl_category = "Stitches — Atelier"
     bl_space_type="VIEW_3D"
     bl_region_type="UI"
     bl_order=3

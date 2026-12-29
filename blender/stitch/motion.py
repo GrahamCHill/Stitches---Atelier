@@ -5,9 +5,9 @@ from mathutils import Matrix
 from . import closures as c
 from .tools import activate
 
-PREFIX='Stitch | Motion '
+PREFIX='Stitches — Atelier | Motion '
 ZIP='Zip travel'
-GROUP='Stitch | Moving pins'
+GROUP='Stitches — Atelier | Moving pins'
 
 
 def control(obj,name,value):
@@ -106,16 +106,38 @@ def setup(ctx,obj,zipper):
             a,b=b,a
         if a in edge_ids and b not in edge_ids and not edge.is_loose:
             supports.setdefault(a,b)
-    for k,((a,b),name,start,end) in enumerate(controls):
-        pins.add([a,b],1.,'REPLACE')
+    # Blend the edge between successive buttons. Driving isolated vertices
+    # makes a scalloped opening and tilts the rigid button as its triangle folds.
+    blend={pair:[(pair,1.)] for pair,_,_,_ in controls}
+    inset={}
+    if not zipper:
+        indices={pair:i for i,pair in enumerate(rows)}
+        for pair,ob in matched:
+            inset[pair]=ob.get('stitch_placket_inset',0.)
+        ordered=sorted(indices[p] for p in blend)
+        for i,step in ((ordered[0],-1),(ordered[-1],1)):
+            if 0<=i+step<len(rows):
+                blend[rows[i]].append((rows[i+step],1.))
+        for lo,hi in zip(ordered,ordered[1:]):
+            for i in range(lo+1,hi):
+                t=(i-lo)/(hi-lo)
+                blend[rows[lo]].append((rows[i],1-t))
+                blend[rows[hi]].append((rows[i],t))
+    for k,(pair,name,start,end) in enumerate(controls):
         key=obj.shape_key_add(name=PREFIX+str(k),from_mix=False)
-        mid=(basis.data[a].co+basis.data[b].co)*.5
-        for i in (a,b):
-            key.data[i].co=mid
-            if i in supports:
-                j=supports[i]
-                pins.add([j],.85,'REPLACE')
-                key.data[j].co+=(mid-basis.data[i].co)*.8
+        for (a,b),weight in blend[pair]:
+            pins.add([a,b],1.,'REPLACE')
+            mid=(basis.data[a].co+basis.data[b].co)*.5
+            # Offset the meeting line, not the button, so the shank remains
+            # sewn to its own panel even while the opening is moving.
+            mid.x-=inset.get(pair,0.)
+            for i in (a,b):
+                delta=(mid-basis.data[i].co)*weight
+                key.data[i].co+=delta
+                if i in supports:
+                    j=supports[i]
+                    pins.add([j],.85 if zipper else 1.,'REPLACE')
+                    key.data[j].co+=delta*(.8 if zipper else 1.)
         driven(key,obj,name,start,end)
     obj['stitch_motion']='ZIP' if zipper else 'BUTTON'
     obj['stitch_pin_source']=previous.name

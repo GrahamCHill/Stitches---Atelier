@@ -1,6 +1,6 @@
 $filter=@"
 [0:v]eq=gamma=1.28:saturation=1.08,split=3[all][first][second];
-[all]pad=1920:1080:0:120:color=0x181c21,drawtext=fontfile='C\:/Windows/Fonts/segoeui.ttf':text='STITCH   /   3.5                                     WALK    TO    RUN':fontsize=32:fontcolor=white:x=70:y=45,drawtext=fontfile='C\:/Windows/Fonts/segoeui.ttf':text='01    HOODIE                          02    ZIP JACKET                     03    CARGO TROUSERS              04    SLEEVED DRESS':fontsize=26:fontcolor=0xd3dadd:x=(w-tw)/2:y=1006[a];
+[all]pad=1920:1080:0:120:color=0x181c21,drawtext=fontfile='C\:/Windows/Fonts/segoeui.ttf':text='STITCHES / ATELIER   3.5                                     WALK    TO    RUN':fontsize=32:fontcolor=white:x=70:y=45,drawtext=fontfile='C\:/Windows/Fonts/segoeui.ttf':text='01    HOODIE                          02    ZIP JACKET                     03    CARGO TROUSERS              04    SLEEVED DRESS':fontsize=26:fontcolor=0xd3dadd:x=(w-tw)/2:y=1006[a];
 [first]crop=960:540:0:124,scale=1920:1080:flags=lanczos[b];
 [second]crop=960:540:960:216,scale=1920:1080:flags=lanczos[c];
 [a][b][c]concat=n=3:v=1:a=0,format=yuv420p[out]

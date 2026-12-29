@@ -5,7 +5,7 @@ cam.data.ortho_scale = 6.8
 scene.render.resolution_x=1800
 scene.render.resolution_y=990
 scene.cycles.samples=4
-label('S T I T C H   /   S T U D I O      2 . 0',0,1.59,.17)
+label('S T I T C H E S   /   A T E L I E R      2 . 0',0,1.59,.17)
 cuts=['HOODIE','TEE','JACKET','GOWN','CARGO','CROP','HANG','FOLD']
 titles=['Hoodie','Oversized tee','Open jacket','Sleeved dress','Cargo trousers','V-neck crop','Hung tee','Folded tee']
 colors=[(.18,.32,.67),(.07,.42,.38),(.46,.19,.09),(.51,.15,.28),(.23,.32,.14),(.63,.24,.11),(.07,.42,.38),(.07,.42,.38)]

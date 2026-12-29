@@ -14,6 +14,8 @@ def hem(p,layout,shorten=4.4):
         p[ids]=rows[j]+(rows[j+1]-rows[j])*(s-j)[:,None,None]
 
 def footwear(p):
+    # Only the archived ten-ring shoe needs an ankle correction.
+    if len(p)!=320:return
     r=p.reshape(10,32,3)
     back=unit(r[2,8]-r[2,24])
     up=unit(np.cross(r[2,0]-r[2,16],back))

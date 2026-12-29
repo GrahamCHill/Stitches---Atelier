@@ -136,40 +136,6 @@ def pose(rig,j,body,h,index,start,frames):
             prev[name]=rot
             b.keyframe_insert('rotation_quaternion',frame=f)
 
-def footwear(ctx,body,rig,j,h):
-    from stitch import create
-    from stitch.textiles import mat
-    for side in ['l-','r-']:
-        ankle=j[side+'ankle']
-        foot=[v.co for v in body.data.vertices if (v.co.x>0)==(side=='l-') and v.co.z<h*.046]
-        front=min(v.y for v in foot)-.019
-        back=max(v.y for v in foot)+.014
-        mid=(front+back)*.5
-        radius=(back-front)*.5
-        x=sum(v.x for v in foot)/len(foot)
-        width=max(abs(v.x-x) for v in foot)+.009
-        verts=[];faces=[]
-        def curve(t):return math.copysign(abs(t)**.72,t)
-        for i,(z,w,d,shift) in enumerate([(-.015,.91,.97,0),(-.011,1,1,0),(.012,1,1,0),(.016,.96,.99,0),(.042,.94,.985,0),(.058,.9,.92,.05),(.078,.79,.67,.26),(.115,.72,.44,.48),(.12,.68,.41,.48),(.115,.56,.36,.48)]):
-            for k in range(32):
-                a=2*pi*k/32
-                t=curve(sin(a))
-                y=mid+radius*(t*d+shift)
-                u=x+(ankle.x-x)*min(1,max(0,(y-mid)/radius*1.6))
-                verts.append((u+width*curve(cos(a))*w*(1-.12*t),y,z+.012*max(0,-t)**5))
-                if i:
-                    m=(i-1)*32+k
-                    n=(i-1)*32+(k+1)%32
-                    faces.append((m,n,n+32,m+32))
-        faces.append(tuple(reversed(range(32))))
-        ob=create(ctx,'Runner',verts,faces,body.location)
-        ob.data.materials.append(mat('Suede',(.044,.052,.066)))
-        ob.data.materials.append(mat('Rubber',(.54,.51,.43)))
-        for p in ob.data.polygons:
-            p.material_index=int(p.index<96)
-            p.use_smooth=True
-        ob.vertex_groups.new(name=side+'ankle').add(list(range(len(verts))),1,'REPLACE')
-        ob.modifiers.new('Stride','ARMATURE').object=rig
-        ob.parent=body
-        ob.location=(0,0,0)
-
+def footwear(ctx,body):
+    ctx.scene.stitch.body=body
+    bpy.ops.stitch.footwear(style='TRAINER',upper=(.044,.052,.066),accent=(.115,.16,.168))

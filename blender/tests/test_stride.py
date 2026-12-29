@@ -21,7 +21,8 @@ def points():
     result=[]
     for child in jacket.children:
         if child.get('stitch_zip') or child.get('stitch_follow')!='FLEX':continue
-        assert child.modifiers['Stitch | Follow cloth'].is_bound
+        follow = child.modifiers.get('Stitches — Atelier | Follow cloth') or child.modifiers.get('Stitch | Follow cloth')
+        assert follow and follow.is_bound
         result.extend(v.co.copy() for v in child.evaluated_get(dg).data.vertices)
     return result
 initial=points()

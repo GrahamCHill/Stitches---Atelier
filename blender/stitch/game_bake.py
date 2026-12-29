@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Non-destructive clearance bake for Stitch patterns on evaluated avatars."""
+"""Non-destructive clearance bake for garment patterns on evaluated avatars."""
 from itertools import combinations
 import json
 import bpy
@@ -132,7 +132,7 @@ def bake(ctx, source, mode, animate, reshape):
     cut = source.get('cut')
     guard = source.modifiers.get('Fit | Clearance')
     if cut not in KITS or not guard or not guard.target:
-        raise ValueError('Select a fitted Stitch hoodie, jacket, dress, tee or cargo pattern')
+        raise ValueError('Select a fitted hoodie, jacket, dress, tee or cargo pattern')
     avatar = guard.target
     layout = source.data.attributes.get('stitch_layout')
     if not layout:
@@ -232,7 +232,7 @@ def bake(ctx, source, mode, animate, reshape):
         if copies:
             ob.parent = copies[0]
         copies.append(ob)
-    report = bpy.data.texts.new('Stitch clearance.json')
+    report = bpy.data.texts.new('Stitches — Atelier clearance.json')
     report.write(json.dumps(checks, indent=2))
     copies[0]['stitch_clearance'] = report.name
     for obj in ctx.selected_objects:
@@ -263,7 +263,7 @@ class STITCH_OT_clearance(bpy.types.Operator):
     def execute(self, ctx):
         try:
             if not ctx.object or ctx.object.type != 'MESH':
-                raise ValueError('Select a fitted Stitch garment')
+                raise ValueError('Select a fitted garment')
             name, count = bake(ctx, ctx.object, self.trim, self.animate, self.reshape)
         except (ValueError, RuntimeError, IndexError, StopIteration, TypeError) as error:
             self.report({'ERROR'}, str(error) or 'Unsupported pattern layout')

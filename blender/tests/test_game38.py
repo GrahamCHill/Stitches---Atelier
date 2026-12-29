@@ -11,4 +11,4 @@ for o in ctx.scene.objects:
 before=ctx.scene.frame_current
 assert bpy.ops.stitch.audit_game()=={'FINISHED'}
 assert ctx.scene.frame_current==before
-assert bpy.data.texts.get('Stitch triangle contacts.json')
+assert bpy.data.texts.get('Stitches — Atelier triangle contacts.json')

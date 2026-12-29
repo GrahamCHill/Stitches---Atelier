@@ -35,7 +35,7 @@ def seam_distance(mesh):
 
 
 def fabric(color,width):
-    mat=bpy.data.materials.new("Stitch | Knit")
+    mat=bpy.data.materials.new("Stitches — Atelier | Knit")
     mat.diffuse_color=(*color,1)
     mat.use_nodes=True
     tree=mat.node_tree

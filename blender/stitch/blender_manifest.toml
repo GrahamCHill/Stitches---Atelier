@@ -1,9 +1,9 @@
 schema_version = "1.1.0"
 id = "stitch_studio"
-version = "4.1.0"
-name = "Stitch Studio"
+version = "4.2.0"
+name = "Stitches — Atelier"
 tagline = "Draft flat panels, drape garments and prepare game meshes"
-maintainer = "Stitch Studio contributors"
+maintainer = "Stitches — Atelier contributors"
 type = "add-on"
 tags = ["Mesh", "Modeling"]
 blender_version_min = "5.1.0"

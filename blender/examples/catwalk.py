@@ -150,7 +150,7 @@ for i,(cut,name,build,strength,h,color) in enumerate(cases):
         tee.data.materials.clear()
         tee.data.materials.append(mat('Jersey',(.042,.062,.091)))
         closures.cloth(tee).collision_settings.use_self_collision=True
-    stride.footwear(ctx,body,rig,j,h)
+    stride.footwear(ctx,body)
     stride.pose(rig,j,body,h,i,START,LENGTH)
     turn=bpy.data.objects.new('Track',None)
     ctx.collection.objects.link(turn)

@@ -145,8 +145,8 @@ def rig(ctx, obj, body):
                           ('Forearm.'+side,(sign*.47,0,.32),(sign*.76,0,.29),'Arm.'+side),
                           ('Thigh.'+side,(sign*.1,0,-.14),(sign*.1,0,-.56),'Pelvis'),
                           ('Shin.'+side,(sign*.1,0,-.56),(sign*.1,0,-1),'Thigh.'+side)])
-        data = bpy.data.armatures.new("Stitch skeleton")
-        arm = bpy.data.objects.new("Stitch skeleton",data)
+        data = bpy.data.armatures.new("Stitches — Atelier skeleton")
+        arm = bpy.data.objects.new("Stitches — Atelier skeleton",data)
         ctx.collection.objects.link(arm)
         arm.matrix_world = obj.matrix_world
         activate(ctx,arm)
@@ -341,7 +341,7 @@ OPTIONS = [('FINISH','Basic knit copy'),('OUTLINE','New outline'),('PANEL','Fill
 
 class STITCH_OT_tool(bpy.types.Operator):
     bl_idname = "stitch.tool"
-    bl_label = "Stitch tools"
+    bl_label = "Stitches — Atelier tools"
     bl_options = {'REGISTER','UNDO'}
     action: bpy.props.EnumProperty(items=[(key,title,"") for key,title in OPTIONS])
 

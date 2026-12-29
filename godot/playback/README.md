@@ -1,4 +1,4 @@
-# Stitch Motion Lab
+# Stitches — Atelier | Godot
 
 Open project.godot in Godot 4.5.1 and press F5. The player reads four original GLBs with GLTFDocument at runtime. Keep the outfits directory beside the scene. Loading the baked morphs can take several seconds. The scene uses the Compatibility renderer and was tested on a GeForce RTX 3060.
 

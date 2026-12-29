@@ -137,7 +137,7 @@ def draft(ctx, s):
                 points.append((side*offset + u*half, 0, h/100))
                 if i and j:
                     faces.append((k-n-2, k-n-1, k, k-1))
-    obj = create(ctx, "Stitch | Flat " + s.style, points, faces, ctx.scene.cursor.location)
+    obj = create(ctx, "Stitches — Atelier | Flat " + s.style, points, faces, ctx.scene.cursor.location)
     obj["inseam"] = s.inseam/100
     obj["split"]=s.style=='JACKET' or (s.split and not skirt)
     obj["opening"]=s.opening/100
@@ -243,7 +243,7 @@ def sew(ctx, src):
     from .patterns import shape
     shape(src, points, grid, rows, n)
     extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain)
-    obj = create(ctx, "Stitch | " + src["cut"], points, faces, src.location)
+    obj = create(ctx, "Stitches — Atelier | " + src["cut"], points, faces, src.location)
     obj["cut"] = src["cut"]
     for field in ("sleeve_length","opening","split","cuff","gathers","pleats"):
         if field in src:
@@ -267,7 +267,7 @@ def sew(ctx, src):
         poly.use_smooth = True
     group = obj.vertex_groups.new(name="Anchors")
     group.add(pins, 1.0, 'REPLACE')
-    mat = bpy.data.materials.get("Stitch Indigo") or bpy.data.materials.new("Stitch Indigo")
+    mat = bpy.data.materials.get("Stitches — Atelier Indigo") or bpy.data.materials.new("Stitches — Atelier Indigo")
     mat.diffuse_color = (.07, .16, .32, 1)
     mesh.materials.append(mat)
     cloth = obj.modifiers.new("Drape", 'CLOTH')
@@ -278,7 +278,7 @@ def sew(ctx, src):
     cloth.collision_settings.self_distance_min = .004
     body = ctx.scene.stitch.body
     if body and body != src and not any(m.type == 'COLLISION' for m in body.modifiers):
-        body.modifiers.new("Stitch collision", 'COLLISION')
+        body.modifiers.new("Stitches — Atelier collision", 'COLLISION')
     src.hide_set(True)
     src.hide_render = True
 
@@ -293,7 +293,7 @@ def freeze(ctx, src):
     bmesh.ops.triangulate(bm, faces=list(bm.faces))
     bm.to_mesh(mesh)
     bm.free()
-    obj = bpy.data.objects.new("Stitch | Game", mesh)
+    obj = bpy.data.objects.new("Stitches — Atelier | Game", mesh)
     obj.matrix_world = src.matrix_world
     obj["cut"] = src.get("cut","Custom")
     for group in src.vertex_groups:
@@ -313,7 +313,7 @@ def freeze(ctx, src):
 
 class STITCH_OT_build(bpy.types.Operator):
     bl_idname = "stitch.build"
-    bl_label = "Stitch Studio"
+    bl_label = "Stitches — Atelier"
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[("DRAFT", "Draft", ""), ("SEW", "Sew", ""),
                                 ("GAME", "Game copy", "")])
@@ -332,17 +332,17 @@ class STITCH_OT_build(bpy.types.Operator):
             count = freeze(context, src)
             self.report({'INFO'}, f"Game copy created with {count:,} triangles")
         else:
-            self.report({'ERROR'}, "Select the matching Stitch object")
+            self.report({'ERROR'}, "Select the matching garment")
             return {'CANCELLED'}
         return {'FINISHED'}
 
 
 class STITCH_PT_sidebar(bpy.types.Panel):
     bl_order = 1
-    bl_label = "Stitch Studio"
+    bl_label = "Stitches — Atelier"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Stitch"
+    bl_category = "Stitches — Atelier"
 
     def draw(self, context):
         ui = self.layout
@@ -425,8 +425,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-from . import wardrobe
-classes = wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+from . import wardrobe, footwear
+classes = footwear.classes + wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

@@ -25,9 +25,12 @@ class TrimSettings(bpy.types.PropertyGroup):
     diameter: FloatProperty(name="Diameter (mm)",default=16,min=4,max=55)
     count: IntProperty(name="Count",default=1,min=1,max=30)
     start: FloatProperty(name="Below shoulder (cm)",default=18,min=-50,max=150)
+    align_links: BoolProperty(name="Snap to fastening vertices",default=False,
+        description="Align each button centre with its fastening vertex instead of using exact spacing")
     spacing: FloatProperty(name="Spacing (mm)",default=85,min=5,max=240)
     inset: FloatProperty(name="From edge (mm)",default=17,min=3,max=80)
-    edge: EnumProperty(name="Row",items=[('AUTO','Automatic',''),('LEFT','Left',''),('RIGHT','Right',''),('CENTER','Center','')])
+    edge: EnumProperty(name="Row",items=[('AUTO','Automatic','Centre the fastened row in the animated opening'),
+        ('LEFT','Left',''),('RIGHT','Right',''),('CENTER','Center','')])
     holes: EnumProperty(name="Holes",items=[('4','Four',''),('2','Two','')])
     length: FloatProperty(name="Tie length (cm)",default=44,min=12,max=80)
     width: FloatProperty(name="Blade (mm)",default=74,min=25,max=115)
@@ -59,6 +62,7 @@ def disk(b,c,r,depth,m,square=False):
 
 def button(b,s):
     r=s.diameter/2000
+    disk(b,-OUT*.00065,r*.155,.0008,3)
     disk(b,V(),r,.27*r,2)
     b.oval(OUT*.28*r,X,Z,.84*r,.84*r,.081*r,2,32)
     for row in ([-.24,.24] if s.holes=='4' else [0]):
@@ -208,25 +212,67 @@ def placements(ctx,src,s):
             yield p+offset+OUT*.002,OUT,None
         return
     top=src.get('shoulder_height',max(v.co.z for v in verts))
-    split=src.get("split",src.get("cut")=="JACKET")
+    split=bool(src.get('stitch_opening') or src.get('split',src.get('cut')=='JACKET'))
     if s.kind in {'BUTTON','SNAP','BAR'}:
+        from .closures import pairs, cloth
         sign=-1 if s.edge=='LEFT' else 1
         on_edge=s.edge!='CENTER' and (split or s.edge!='AUTO')
+        # Follow the actual placket, even when the opening is off centre or curved.
+        paths=None
+        if split:
+            rows=pairs(src)
+            source=verts if len(verts)==len(src.data.vertices) else src.data.vertices
+            paths=[[source[j].co.copy() for j in dict.fromkeys(row[k] for row in rows)] for k in (0,1)]
+        def crossing(path,z):
+            for a,b in zip(path,path[1:]):
+                if min(a.z,b.z)<=z<=max(a.z,b.z) and abs(b.z-a.z)>1e-7:
+                    return a.lerp(b,(z-a.z)/(b.z-a.z))
+            raise ValueError("Button row extends beyond the opening. Adjust height or spacing")
+        snap_to_seam=(s.align_links and paths and on_edge and s.kind in {'BUTTON','SNAP'}
+                      and ctx.scene.stitch_closures.fasten and cloth(src) is not None)
+        radius=s.diameter*.0005 if s.kind!='BAR' else 0
         for i in range(count):
             z=top-s.start/100-i*s.spacing/1000+offset.z
             x=offset.x
+            edge=None
+            if paths:
+                if on_edge:
+                    path=paths[int(sign>0)]
+                    edge=crossing(path,z)
+                    if snap_to_seam:
+                        edge=min(path,key=lambda v:abs(v.z-z))
+                        z=edge.z
+                    x+=edge.x
+                else:
+                    left,right=[crossing(path,z) for path in paths]
+                    edge=right
+                    x+=(left.x+right.x)*.5
+                    if left.x+.0001<x<right.x-.0001:
+                        raise ValueError("The centre is open. Choose Left or Right to seat the row on fabric")
             if on_edge:
-                x+=sign*s.inset*.001
-                if split and layout is not None:
-                    edge=[v.co.copy() for v,l in zip(verts,layout.data)
-                          if l.vector.z<-.65 and abs(l.vector.x)<.025 and sign*v.co.x>0]
-                    if edge:
-                        x+=min(edge,key=lambda p:abs(p.z-z)).x
+                x+=sign*max(s.inset*.001,radius+.0006)
             result=hit(x,z)
             if not result:
                 raise ValueError("Row misses the cloth. Adjust row height, side or spacing")
             p,n=result
-            yield p+OUT*(.001+offset.dot(OUT)),n,None
+            if edge is not None and p.y-edge.y>max(.035,abs(x-edge.x)*2):
+                raise ValueError("The row hits the lining or back. Adjust the edge or inset")
+            # A single face normal flips abruptly across folds and coarse triangles.
+            # Fit two tangents through opposite points on the button footprint.
+            if radius:
+                rim=[hit(x+dx*radius,z+dz*radius) for dx,dz in ((1,0),(-1,0),(0,1),(0,-1))]
+                if all(q and (q[0]-p).length<radius*2 for q in rim):
+                    tangent=(rim[0][0]-rim[1][0]).cross(rim[2][0]-rim[3][0]).normalized()
+                    if tangent.dot(n)>.5:n=tangent
+            clearance=.00105 if s.kind in {'BUTTON','SNAP'} else .00045
+            for j in range(16):
+                a=TAU*j/16
+                contact=hit(x+radius*cos(a),z+radius*sin(a))
+                if contact:
+                    delta=contact[0]-p
+                    if delta.length<radius*2+.001:
+                        clearance=max(clearance,n.dot(delta)+.00025)
+            yield p+n*(clearance-offset.y),n,None
         return
     z=top-({'CORD':.087,'BOLO':.17}.get(s.kind,.078))+offset.z
     profile=[]
@@ -308,7 +354,8 @@ class STITCH_OT_trim(bpy.types.Operator):
             functional=bool(src and closures.cloth(src) and s.kind in {'BUTTON','SNAP'}
                             and settings.fasten and (src.get('split') or src.get('stitch_opening') or src.get('cut')=='JACKET'))
             if functional:
-                links=closures.button_links(src,[p for p,_,_ in targets])
+                side=None if s.edge=='CENTER' else int(s.edge!='LEFT')
+                links=closures.button_links(src,[p for p,_,_ in targets],side)
                 if len(set(links))!=len(links):
                     raise ValueError("Use wider button spacing or increase panel density")
                 closures.springs(ctx,src,closures.BUTTON,closures.existing(src,closures.BUTTON)+links)
@@ -322,7 +369,7 @@ class STITCH_OT_trim(bpy.types.Operator):
         made=[]
         for i,(pos,normal,depth) in enumerate(targets):
             if custom:
-                ob=bpy.data.objects.new('Stitch • Custom button',custom.copy() if i else custom)
+                ob=bpy.data.objects.new('Stitches — Atelier • Custom button',custom.copy() if i else custom)
                 ob['accessory']='BUTTON'
                 ctx.collection.objects.link(ob)
                 if not first:first=ob
@@ -379,7 +426,10 @@ class STITCH_OT_trim(bpy.types.Operator):
             if functional:
                 ob['stitch_pair']=list(links[i])
                 ob['fastened']=True
-        if src and (functional or (settings.follow and closures.cloth(src))):
+                if s.edge=='AUTO':
+                    right=src.data.vertices[links[i][1]].co
+                    ob['stitch_placket_inset']=pos.x-right.x
+        if src and (functional or (settings.follow and (closures.cloth(src) or src.find_armature() or src.data.shape_keys))):
             for ob in made:
                 mode=closures.bind(ctx,ob,src,s.kind in {'TIE','CORD','RIBBON','BOLO'})
                 if mode=='RIGID' and s.kind in {'TIE','CORD','RIBBON','BOLO'}:
@@ -391,7 +441,7 @@ class STITCH_OT_trim(bpy.types.Operator):
 
 class STITCH_PT_trim(bpy.types.Panel):
     bl_label="Buttons, cuffs & ties"
-    bl_category='Stitch'
+    bl_category = "Stitches — Atelier"
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_order=2
@@ -408,6 +458,7 @@ class STITCH_PT_trim(bpy.types.Panel):
             ui.prop(ctx.scene.stitch_closures,'follow')
             if s.kind in {'BUTTON','SNAP'}:
                 ui.prop(ctx.scene.stitch_closures,'fasten')
+                if ctx.scene.stitch_closures.fasten:ui.prop(s,'align_links')
         if s.kind in {'BUTTON','SNAP','CUFF'}:
             fields('diameter enamel')
         if s.kind=='BUTTON':

@@ -1,4 +1,4 @@
-name: Build and test Stitch
+name: Build and test Stitches — Atelier
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -32,13 +32,13 @@ jobs:
         run: python build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Stitch-Blender
-          path: artifacts/Stitch-Blender-${{ steps.build.outputs.version }}.zip
+          name: Stitches-Atelier-Blender
+          path: artifacts/Stitches-Atelier-Blender-${{ steps.build.outputs.version }}.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Stitch-Godot
-          path: artifacts/Stitch-Godot-${{ steps.build.outputs.version }}.zip
+          name: Stitches-Atelier-Godot
+          path: artifacts/Stitches-Atelier-Godot-${{ steps.build.outputs.version }}.zip
           if-no-files-found: error
 
   release:
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: Stitch-*
+          pattern: Stitches-Atelier-*
           merge-multiple: true
       - name: Publish the tested Blender and Godot downloads once per version
         env:
@@ -68,10 +68,10 @@ jobs:
             exit 0
           fi
           gh release create "$tag" --target "$GITHUB_SHA" \
-            --title "Stitch Studio $VERSION" \
+            --title "Stitches — Atelier $VERSION" \
             --notes "### Blender extension
-          Install Stitch-Blender-$VERSION.zip directly in Blender 5.1 via Preferences > Add-ons > Install from Disk. Leave the ZIP intact.
+          Install Stitches-Atelier-Blender-$VERSION.zip directly in Blender 5.1 via Preferences > Add-ons > Install from Disk. Leave the ZIP intact.
 
           ### Godot project
-          Extract Stitch-Godot-$VERSION.zip and import project.godot in Godot 4.5.1. Press F5 to run the live cloth demo." \
-            "Stitch-Blender-$VERSION.zip" "Stitch-Godot-$VERSION.zip"
+          Extract Stitches-Atelier-Godot-$VERSION.zip and import project.godot in Godot 4.5.1. Press F5 to run the live cloth demo." \
+            "Stitches-Atelier-Blender-$VERSION.zip" "Stitches-Atelier-Godot-$VERSION.zip"

@@ -90,7 +90,11 @@ func finish(mat,part:String,k:int,color):
         tint=Color(["928c82","242932","453d35","15181c"][k])
         cloth=k==1
     elif "_Shoe" in part:
-        tint=Color("24272b" if k==0 else "c9bfa9")
+        var style=OUTFITS.find(part.get_slice("_",0))
+        if style>=0:
+            tint=Color(["d4ccb7","75422c","73785d","61323a"][style])
+            mat.set_shader_parameter("quarter",Color(["234d45","362922","30352e","302127"][style]))
+            mat.set_shader_parameter("shoe",true)
         cloth=false
     elif part in SWATCHES and k<SWATCHES[part].size():
         tint=Color(SWATCHES[part][k])

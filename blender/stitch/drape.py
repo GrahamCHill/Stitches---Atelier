@@ -180,7 +180,7 @@ def settle(ctx,obj,s):
     top,lower=place(obj,s)
     if not s.frames:
         return top,lower
-    temp=bpy.data.scenes.new('Stitch | Drape calculation')
+    temp=bpy.data.scenes.new('Stitches — Atelier | Drape calculation')
     sim=obj.copy()
     sim.data=obj.data
     temp.collection.objects.link(sim)

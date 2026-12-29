@@ -217,7 +217,7 @@ func refresh():
     var f=17+counter%(frame_end-16)
     var angle=int(counter/(frame_end-16))%3
     var action="Walk" if f<50 else "Run" if f<103 else "Forward bow" if f<135 else "Torso turn"
-    status.text="STITCH    /    GODOT                       %s      •      %s                       Frame %03d     %s"%[["Front","Side","Back"][angle],action,f,"Paused" if held else ""]
+    status.text="STITCHES  /  ATELIER                       %s      •      %s                       Frame %03d     %s"%[["Front","Side","Back"][angle],action,f,"Paused" if held else ""]
     show_frame(f,angle)
 
 func _process(delta):

@@ -1,9 +1,9 @@
 config_version=5
 [application]
 run/main_scene="res://main.tscn"
-config/name="Stitch Motion Lab"
+config/name="Stitches — Atelier | Godot"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="StitchMotionLab"
+config/custom_user_dir_name="StitchesAtelier"
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080

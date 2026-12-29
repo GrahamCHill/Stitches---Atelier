@@ -15,4 +15,17 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         print(name,len(pieces))
         assert pieces and all(p.data.uv_layers.active and not p.data.validate() for p in pieces)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('Costume41.blend'))
+    import bmesh
+    for style,_ in stitch.footwear.STYLES:
+        assert bpy.ops.stitch.footwear(style=style,foot='PAIR')=={'FINISHED'}
+        pair=bpy.context.selected_objects
+        assert {o['foot_side'] for o in pair}=={'L','R'}
+        for shoe in pair:
+            assert shoe.data.uv_layers.active and not shoe.data.validate()
+            bm=bmesh.new()
+            bm.from_mesh(shoe.data)
+            assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+            assert min(f.calc_area() for f in bm.faces)>1e-12
+            bm.free()
+        print(style, 'paired shoes OK')
     stitch.unregister()

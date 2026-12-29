@@ -39,13 +39,13 @@ int main(int argc,char** argv){
 #if ST_SDL==3
     if(!SDL_Init(test?0:SDL_INIT_VIDEO))return 2;
     auto surface=SDL_CreateSurface(1024,650,SDL_PIXELFORMAT_RGBA32);
-    auto window=test?nullptr:SDL_CreateWindow("Stitch | mouse X controls closure",1024,650,0);
+    auto window=test?nullptr:SDL_CreateWindow("Stitches \xe2\x80\x94 Atelier | mouse X controls closure",1024,650,0);
     auto renderer=test?SDL_CreateSoftwareRenderer(surface):SDL_CreateRenderer(window,nullptr);
 #else
     SDL_SetMainReady();
     if(SDL_Init(test?0:SDL_INIT_VIDEO)!=0)return 2;
     auto surface=SDL_CreateRGBSurfaceWithFormat(0,1024,650,32,SDL_PIXELFORMAT_RGBA32);
-    auto window=test?nullptr:SDL_CreateWindow("Stitch | mouse X controls closure",100,100,1024,650,0);
+    auto window=test?nullptr:SDL_CreateWindow("Stitches \xe2\x80\x94 Atelier | mouse X controls closure",100,100,1024,650,0);
     auto renderer=test?SDL_CreateSoftwareRenderer(surface):SDL_CreateRenderer(window,-1,0);
 #endif
     if(!renderer)return 3;
@@ -87,7 +87,7 @@ int main(int argc,char** argv){
             SDL_Delay(16);
         }
 #else
-        InitWindow(1024,650,"Stitch | mouse X controls closure");
+        InitWindow(1024,650,"Stitches \xe2\x80\x94 Atelier | mouse X controls closure");
         SetTargetFPS(60);
         Camera3D cam={{0,.12f,1.6f},{0,.12f,0},{0,1,0},.84f,CAMERA_ORTHOGRAPHIC};
         while(!WindowShouldClose()){

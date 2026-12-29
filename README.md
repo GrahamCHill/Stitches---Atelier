@@ -2,9 +2,9 @@
 
 <!-- Future cover image goes here. -->
 
-Draft and sew garments in **Blender**, or explore how cloth responds to movement in **Godot**. The two projects run independently. The Blender extension is currently listed as **Stitch Studio 4.1**.
+Draft and sew garments in **Blender**, or explore how cloth responds to movement in **Godot**. The two projects run independently. Find **Stitches — Atelier** in the Blender sidebar after installation.
 
-[Downloads](#downloads) · [Blender gallery](#blender-gallery) · [Godot live cloth](#godot-live-cloth) · [Build from source](#local-build)
+[Downloads](#downloads) · [Blender gallery](#blender-gallery) · [Footwear](#footwear) · [Godot live cloth](#godot-live-cloth) · [Build from source](#local-build)
 
 ## Downloads
 
@@ -12,8 +12,8 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 
 | Download | Purpose | How to use it |
 | --- | --- | --- |
-| **Stitch-Blender-4.1.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitch Studio. |
-| **Stitch-Godot-4.1.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
+| **Stitches-Atelier-Blender-4.2.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitches — Atelier. |
+| **Stitches-Atelier-Godot-4.2.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
 
 ## Blender gallery
 
@@ -25,9 +25,29 @@ New tees, hoodies and jackets have a shaped waist and tapered sleeves. Adjust **
 | :---: | :---: |
 | ![Close-up of a bound navy neckline, stitching and woven label](docs/media/neckline.jpg) | ![Leather belt with brass buckle, bracelets, rings and earrings](docs/media/accessories.jpg) |
 
+### Footwear
+
+![Court trainer, boot and loafer above a strap sandal, pool slide and ribbed sock](docs/media/footwear.jpg)
+
+Open **Stitches — Atelier > Footwear** in the 3D Viewport sidebar. Choose the full body mesh in **Avatar**. Use a standing rest pose with separate feet, local Z up and the toes pointing towards local −Y. The fitter reads the base mesh in metres. Apply any shape changes you want included in that base first.
+
+If the avatar already has an armature and deform weights, pick a design to fit and bind both feet. Otherwise use **Create lower-body rig** first. This adds a pelvis, thigh, shin and foot bones and weights to the avatar. It leaves upper-body articulation to your character rig. Press **F9** after generating footwear to change clearance, colours and construction details.
+
+![Two characters running in fitted lace-up boots, with front, side and rear views and enlarged details](docs/media/footwear-motion.jpg)
+
+The Blender build checks both feet of two characters in all six styles at 22 walk and 13 run poses. It tests each shoe against the complete body mesh and its mate. Check new poses, additional clothing layers and custom rigs separately. Soles extend below the bare foot. Adjust floor contact in your animation or foot IK to account for the added height.
+
+To create standalone footwear, clear **Avatar** and place the 3D cursor on the floor between the ankles.
+
+- Choose a pair, left foot or right foot. For a single foot the cursor marks the ankle centre.
+- Set length, width, ankle spacing and sole thickness in millimetres. Trainers and boots have adjustable lace rows. Socks have an adjustable cuff height.
+- Change the upper, panel and thread colours. Each foot is a separate editable mesh with UVs and material slots.
+
+To reproduce the footage, run `blender -b --factory-startup --python-exit-code 1 -P blender/examples/footwear_motion.py -- --render` followed by `python tools/media/footwork.py` with FFmpeg on PATH. The video is written to `artifacts/motion/footwear.mp4`. The Godot sample keeps its existing foot meshes and adds panel, sole and lace detail in the shader.
+
 ### Animated closures
 
-The fitted jackets use the same pattern. The jacket on the left uses a single control for zipper travel. On the right, each button has its own keyframes.
+Use **Automatic** when placing a functional row, then **Rig buttons**. Each button stays on its own panel while the opening moves to centre the closed row. Choose **Left** or **Right** to preserve an intentional offset. Recreate older rows and motion controls on the editable source to use the new placement. The jacket on the left uses a single control for zipper travel. On the right, each button has its own keyframes.
 
 ![Two fitted jackets demonstrate zipper travel and individually animated buttons](docs/media/closures.gif)
 
@@ -100,7 +120,7 @@ Downloads from the Actions page include an extra outer ZIP. Extract it once to g
 
 ## License and example assets
 
-Stitch Studio is licensed under [GPL-3.0-or-later](LICENSE). The MakeHuman base mesh and morphs retain their CC0 notices.
+Stitches — Atelier is licensed under [GPL-3.0-or-later](LICENSE). The MakeHuman base mesh and morphs retain their CC0 notices.
 
 The [live Godot demo](godot/live/README.md) uses the four rest meshes in `godot/live/`. The older [Godot playback project](godot/playback/README.md) requires local GLB exports in `godot/playback/outfits/`.
 
@@ -108,17 +128,17 @@ Generated scenes, videos, archives, exports and test reports mentioned below are
 
 ## Archived 4.0 · Original trim and Godot playback
 
-Install Stitch Studio (`stitch_studio-4.0.0.zip`) · Watch in Godot (`Game40.mp4`) · Run the Godot project (`Stitch-Godot40.zip`) · Animated Blender scene (`Game40.blend`) · FBX files (`Game40-FBX.zip`)
+Install Stitches — Atelier (`stitch_studio-4.0.0.zip`) · Watch in Godot (`Game40.mp4`) · Run the Godot project (`Stitch-Godot40.zip`) · Animated Blender scene (`Game40.blend`) · FBX files (`Game40-FBX.zip`)
 
 Four outfits in Godot from the front, side and back (`Game40.gif`)
 
 ### Work with original trim
 
-In Blender 5.1, install the new archive and open **Stitch → Game export → Bake corrected game copy** on a fitted source pattern. Select **Follow original trim** and enable **Shape gussets, collar, hood and hem**. Enable **Bake scene range** after trying a frame. Isolate the selected result to see it without the source garment. Check the **Stitch clearance.json** text block for contacts. Include other layers and shoes in the selection for a separate full outfit audit.
+In Blender 5.1, install the new archive and open **Stitches — Atelier → Game export → Bake corrected game copy** on a fitted source pattern. Select **Follow original trim** and enable **Shape gussets, collar, hood and hem**. Enable **Bake scene range** after trying a frame. Isolate the selected result to see it without the source garment. Check the **Stitches — Atelier clearance.json** text block for contacts. Include other layers and shoes in the selection for a separate full outfit audit.
 
 This version retains the existing hood cords, eyelets, aglets, fabric patches, piping, flaps, welts, snaps, collar bindings, slider, tapes and teeth. It moves vertices and spaces the connected parts individually. The tested assets have the same vertex counts, triangulation, material assignment and UVs as the original patterns and trim in **Fit37-cache.blend**. The smaller replacement panels remain optional. The reference rebuild also includes the tee and trouser layering and shoe fit from the previous study.
 
-Specialized correction supports the original Stitch layouts in the example. Unrecognized mesh layouts and animated closures use the general displacement transfer. Check new combinations separately. The demonstration uses a fixed closed zipper. No surface is masked on any of the four avatars.
+Specialized correction supports the original Stitches — Atelier layouts in the example. Unrecognized mesh layouts and animated closures use the general displacement transfer. Check new combinations separately. The demonstration uses a fixed closed zipper. No surface is masked on any of the four avatars.
 
 ### Run the test scene
 
@@ -144,13 +164,13 @@ Hoodie, jacket, cargo trousers with a tee and sleeved dress walking and running 
 
 ### Bake a fitted pattern
 
-Install the 3.9 archive in Blender 5.1 using **Preferences → Add-ons → Install from Disk**. Select a fitted Stitch source garment with a **Fit | Clearance** avatar. Open **Stitch → Game export → Bake corrected game copy**. Try the current frame before enabling **Bake scene range**. Cache cloth first and use one Blender unit per metre. The operator samples world-space positions, preserves the source pattern triangles and makes an independent copy with linear morph targets. Use Local View on the selected copies to inspect them. The originals remain in place.
+Install the 3.9 archive in Blender 5.1 using **Preferences → Add-ons → Install from Disk**. Select a fitted Stitches — Atelier source garment with a **Fit | Clearance** avatar. Open **Stitches — Atelier → Game export → Bake corrected game copy**. Try the current frame before enabling **Bake scene range**. Cache cloth first and use one Blender unit per metre. The operator samples world-space positions, preserves the source pattern triangles and makes an independent copy with linear morph targets. Use Local View on the selected copies to inspect them. The originals remain in place.
 
 - **Stock game panels** builds the trim used in the film. The jacket has a closed zip and the pocket flaps and hardware are integrated into the panels. Stock panels are designed for the reference cuts. A short or greatly reshaped pattern may have insufficient space for them.
 - **Follow original trim** transfers existing attachments with the fabric displacement. It preserves custom geometry, including any existing overlaps. The original jacket detail set produced a contact warning in the frame 63 test.
 - **Garment only** keeps the corrected pattern separate from all accessories.
 
-Check **Stitch clearance.json** in Blender's Text Editor for contact counts. An operator warning means the copy needs review. The single-garment tool checks one avatar, one garment and its trim. Include neighboring layers and footwear when running **Check selected meshes on every frame**. This separate selection tool also checks selected avatars against themselves.
+Check **Stitches — Atelier clearance.json** in Blender's Text Editor for contact counts. An operator warning means the copy needs review. The single-garment tool checks one avatar, one garment and its trim. Include neighboring layers and footwear when running **Check selected meshes on every frame**. This separate selection tool also checks selected avatars against themselves.
 
 ### What was verified
 
@@ -172,7 +192,7 @@ Run from this repository in Blender 5.1.2 with the existing Fit37 cloth cache. U
 
 ## Archived 3.7 · Fit and collision review
 
-Install **stitch_studio-3.7.0.zip** from Blender Preferences → Add-ons → Install from Disk. Enable Stitch Studio, open the 3D viewport sidebar and select Stitch. The reference scene uses Blender 5.1.2, meters, Z up, facing −Y.
+Install **stitch_studio-3.7.0.zip** from Blender Preferences → Add-ons → Install from Disk. Enable Stitches — Atelier, open the 3D viewport sidebar and select Stitches — Atelier. The reference scene uses Blender 5.1.2, meters, Z up, facing −Y.
 
 Walking and running, front, side and back (`Fit37.gif`)
 
@@ -209,7 +229,7 @@ pwsh -File tools/media/encode_fit.ps1
 
 ## Archived 3.6 study
 
-Install **stitch_studio-3.6.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitch Studio and open the 3D Viewport sidebar with N → Stitch. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
+Install **stitch_studio-3.6.0.zip** using Blender's Preferences → Add-ons → menu → Install from Disk. Enable Stitches — Atelier and open the 3D Viewport sidebar with N → Stitches — Atelier. Use meter-scale objects, Z up, facing −Y. Tested in Blender 5.1.2.
 
 Front, side and back (`ThreeViews.gif`)
 
@@ -277,13 +297,13 @@ Run Blender from the repository with `blender -b --factory-startup -P blender/ex
 Open **Motion.blend** and play from frame 1 through 85. Select the teal jacket for zip travel or the rust jacket for six separate button channels. The static A-pose mannequins use the body group of the [CC0 MakeHuman base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), adapted for the demo. The source and credits are in mannequin.obj.
 
 1. Start at the first unbaked cache frame. Use an open preset or mark two equally sampled boundary chains on a pinned Cloth mesh. The rest gap determines the open width. Aim for 5–8 cm. Save a copy before converting. Use Undo or the saved original to return to spring closures.
-2. In **Stitch → Cloth closures**, choose **Rig zip** after setting the tape and direction, or fit a functional button row and choose **Rig buttons**. Conversion rebuilds zip hardware and replaces the opening springs with animated pin targets. Use one closure type per garment.
+2. In **Stitches — Atelier → Cloth closures**, choose **Rig zip** after setting the tape and direction, or fit a functional button row and choose **Rig buttons**. Conversion rebuilds zip hardware and replaces the opening springs with animated pin targets. Use one closure type per garment.
 3. Set a value from 0 (open) to 100 (closed). Click the key icon for one channel or **Key all closures** for the row. Move to another frame, change the value and insert another key. Adjust timing in the Graph Editor. Replay from the start after edits.
 4. The pinned edge follows shape keys while Blender Cloth simulates the surrounding panels. Even in the open state, the edges are guided toward their rest positions. The pull travels along the prescribed seam. Check fit on moving characters and avoid changing topology after binding.
 
 ## Game export
 
-Select the garment meshes and open **Stitch → Game export**. Choose the folder and format. Visible mesh children are included. Turn off **Separate file per garment** and select the character too for a combined scene. Existing files get a numbered suffix.
+Select the garment meshes and open **Stitches — Atelier → Game export**. Choose the folder and format. Visible mesh children are included. Turn off **Separate file per garment** and select the character too for a combined scene. Existing files get a numbered suffix.
 
 - **GLB** and **FBX** save the current evaluated pose or bake the scene range as animated morph targets. Keep topology and vertex order fixed. The sample step trades motion detail for file size. The limit is 250 samples. **Runway.glb** and **Runway.fbx** use every fourth frame plus the end. The demo has a single synchronized GLB clip.
 - **OBJ** exports a triangulated snapshot with a material library. For animated assets try FBX in Unity or Unreal with blend shapes or morph targets enabled, or GLB in Godot. In raylib verify morph support in your loader or use a snapshot. SDL2 and SDL3 projects need a 3D asset loader and renderer with morph playback for the clip.
@@ -298,7 +318,7 @@ Open **Closures.blend** and play from frame 1 to 12. Return to frame 1, select a
 1. Draft and sew a jacket or open-front garment. A narrow gap (1–2 cm) helps keep button rows facing forward. On custom meshes with Cloth, select two separate open boundary chains in Edit Mode and click **Mark button or zip opening**. Align the edges before fitting. Similar vertex spacing works best.
 2. Choose **Buttons, cuffs & ties → On selected garment** with **Fasten across opening** enabled. Buttons and press studs join the nearest pair of edge vertices with a sewing spring. Fastening a row also attaches its hardware. Unfasten before deleting buttons.
 3. For a zip, release the button row first. Choose the percentage, direction, tooth spacing, tape width and metal. Updating replaces the generated tape and pull. Closure rounds to whole vertex pairs. Use **Remove zip** before changing the opening. Keep the base topology unchanged while attachments are in use.
-4. Change fixed springs at the first frame of an unbaked Cloth cache. Blender uses a shared sewing force limit for all seams on the garment. Stitch restores the original settings after the last closure is released. Use **Rig zip** or **Rig buttons** for keyframes.
+4. Change fixed springs at the first frame of an unbaked Cloth cache. Blender uses a shared sewing force limit for all seams on the garment. Stitches — Atelier restores the original settings after the last closure is released. Use **Rig zip** or **Rig buttons** for keyframes.
 5. **Follow cloth** attaches placed trim and fitted belts on live garments. For existing accessories, position them first, select them and select the live garment last. **Attach rigid** tracks a triangle for hard pieces. **Attach flexible** uses Surface Deform for mesh strips and ties, falling back to rigid if binding fails. Check clearance at tight folds. These attachments follow the surface without independent swinging or collision. Keep the target at base resolution when binding. Atelier skips subdivision and thickness on targets with flexible attachments to preserve the binding.
 
 Atelier's **Knit cuffs and jacket hem** controls the width of ribbed shading on preset long sleeves and hoodie or jacket waistbands. Set it to zero to disable it.
@@ -313,12 +333,12 @@ Open **Tailoring.blend** for the new hoodie, open jacket, three dress blocks and
 
 ## Buttons, cuffs & ties
 
-Open the panel of that name in the Stitch sidebar. Choose At cursor for standalone pieces or On selected garment to parent the detail to the active mesh. Add live details before playback, or add static trim after draping. Select the garment again before placing the next piece. Horizontal, Forward and Raise adjust placement in millimeters. Use object transforms to refine individual pieces. Select the garment and Create studio scene to include its visible child objects.
+Open the panel of that name in the Stitches — Atelier sidebar. Choose At cursor for standalone pieces or On selected garment to parent the detail to the active mesh. Add live details before playback, or add static trim after draping. Select the garment again before placing the next piece. Horizontal, Forward and Raise adjust placement in millimeters. Use object transforms to refine individual pieces. Select the garment and Create studio scene to include its visible child objects.
 
-- **Sewn button and press stud** support rows. Choose diameter, count and spacing. Below shoulder is measured down from shoulder height. Automatic uses the right edge of an open preset, or the center of a closed garment. Use Left or Right with From edge for an offset row. For custom panels, place from local center using the offsets. If a ray misses the garment, shorten the row or adjust its height. Button holes are modeled dark insets with visible thread.
+- **Sewn button and press stud** support rows. Choose diameter, count and spacing. Below shoulder is measured down from shoulder height. Automatic uses the right edge of an open preset or marked opening, or the centre of a closed garment. Exact spacing is the default. Enable **Snap to fastening vertices** to put the button centres directly on the heights of the cloth links. Spacing can then vary with mesh density. An open centre is rejected to prevent buttons landing on the back panel. Use Left or Right with From edge for an offset row. For custom panels, place from local center using the offsets. If a ray misses the garment, shorten the row or adjust its height. Button holes are modeled dark insets with visible thread.
 - **Cufflinks** are a matched pair with round or rounded square faces. On generated sleeves they use the cuff region. Use cursor placement for hand-drawn cuffs.
 - **Necktie, bow tie, ribbon bow and bolo tie** include optional diagonal stripes. The necktie supports a tie bar. Set blade width, length, bow width, tails or cord length depending on the design. A separate tie bar and hood drawcords are available as well.
-- The details are independently editable mesh props without skeletal weights. Garment placement assumes a centered, upright garment facing local −Y. Check intersections on layered and asymmetrical designs, particularly ties spanning deep openings. Select accessories explicitly for game export. Blender cloth bindings require separate setup in the game engine.
+- The details are independently editable mesh props without skeletal weights. Garment placement assumes an upright garment facing local −Y. For asymmetric fronts, mark both opening edges before placing buttons. Check intersections on layered and asymmetrical designs, particularly ties spanning deep openings. Select accessories explicitly for game export. Blender cloth bindings require separate setup in the game engine.
 
 ## Try the collection
 

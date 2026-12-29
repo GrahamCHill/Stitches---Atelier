@@ -25,6 +25,22 @@ class STITCH_OT_costume(bpy.types.Operator):
     def execute(self,ctx):
         kind=self.style
         metal=kind in ('CUIRASS','PAULDRONS','BRACERS','GREAVES')
+        if kind=='SOCKS':
+            bpy.ops.stitch.footwear(style='SOCKS',cuff=130+240*self.length,upper=self.cloth,accent=self.border)
+            if ctx.scene.stitch.body:
+                return {'FINISHED'}
+            pair=list(ctx.selected_objects)
+            root=bpy.data.objects.new('Socks',None)
+            ctx.collection.objects.link(root)
+            root.location=ctx.scene.cursor.location
+            for sock in pair:
+                sock.location-=root.location
+                sock.parent=root
+                sock.select_set(False)
+            root.scale=(self.height*self.breadth/1.75,self.height/1.75,self.height/1.75)
+            root.select_set(True)
+            ctx.view_layer.objects.active=root
+            return {'FINISHED'}
         mats=[]
         for i,col in enumerate((self.cloth,self.border)):
             m=bpy.data.materials.new(kind+(' trim' if i else ' base'))
@@ -95,9 +111,6 @@ class STITCH_OT_costume(bpy.types.Operator):
             part(kind.title(),[(low,r,.175),(low+.023,r,.175),((low+1.07)/2,(r+.19)/2,.16),(1.065,.178,.145),(1.13,.173,.14),(1.26,.198,.154),(1.365,.225,.157),(1.43,.234,.14),(1.48,.114,.104),(1.49,.104,.099)],wrap=kind=='KIMONO',split=kind=='SURCOAT')
             part('Obi' if kind=='KIMONO' else 'Waist band',[(1.062,.185,.159),(1.071,.185,.159),(1.12,.184,.157),(1.128,.184,.157)],gold=kind=='KIMONO')
         for side in (-1,1):
-            if kind=='SOCKS':
-                h=.13+.24*L
-                part('Sock',[(.008,.004,.008,-.06),(.017,.055,.13,-.061),(.055,.057,.131,-.061),(.082,.051,.092,-.031),(.118,.047,.056),(.215,.054,.059),(h-.035,.063,.066),(h,.064,.067)],.105*side)
             if kind=='GREAVES':
                 part('Shin guard',[(.11,.057,.067),(.127,.06,.071),(.24,.07,.08),(.12+.29*L,.081,.095),(.14+.29*L,.085,.098)],side*.105)
             if kind in ('BRACERS','KIMONO'):
@@ -118,11 +131,11 @@ class STITCH_PT_costumes(bpy.types.Panel):
     bl_label='Costume blocks'
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
-    bl_category='Stitch'
+    bl_category = "Stitches — Atelier"
     bl_options={'DEFAULT_CLOSED'}
     def draw(self,ctx):
         self.layout.label(text='Place cursor at feet')
-        for name in ('SOCKS','KIMONO','SURCOAT','CUIRASS','PAULDRONS','BRACERS','GREAVES'):
+        for name in ('KIMONO','SURCOAT','CUIRASS','PAULDRONS','BRACERS','GREAVES'):
             self.layout.operator('stitch.costume',text=name.title()).style=name
 
 classes=(STITCH_OT_costume,STITCH_PT_costumes)

@@ -42,8 +42,24 @@ with tempfile.TemporaryDirectory() as tmp:
         run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", "test41.py")
         if not (work / "Costume41.blend").is_file():
             raise RuntimeError("Missing wardrobe scene")
+        with zipfile.ZipFile(addon) as package:
+            package.extractall(work / "blender/stitch")
+        tests = work / "blender/tests"
+        tests.mkdir()
+        seating = shutil.copy(repo / "blender/tests/test_button_seating.py", tests)
+        run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", seating,
+            marker="Button seating and edge registration passed")
+        examples = work / "blender/examples"
+        examples.mkdir()
+        shutil.copytree(repo / "blender/assets", work / "blender/assets")
+        shutil.copy(repo / "blender/examples/stride.py", examples)
+        for name, passed in [("footwear_motion.py", "Generated lower-body rig passed"),
+                             ("motion_demo.py", "Checked 85 closure frames")]:
+            script = shutil.copy(repo / "blender/examples" / name, examples)
+            run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", script,
+                "--", "--check", marker=passed)
     if target in ("all", "godot"):
-        demo = work / f"Stitch-Godot-{version}.zip"
+        demo = work / f"Stitches-Atelier-Godot-{version}.zip"
         with zipfile.ZipFile(demo, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted((repo / "godot/live").iterdir()):
                 if f.suffix in {".gd", ".gdshader", ".dat", ".tscn", ".godot", ".md"} and f.is_file():
@@ -55,7 +71,7 @@ with tempfile.TemporaryDirectory() as tmp:
         run(*base, "--script", "res://test_driver.gd", marker="Skinned test particles")
         run(*base, "--", "--verify", marker="Verified 360 cloth steps")
     if target in ("all", "blender"):
-        shutil.copy2(addon, out / f"Stitch-Blender-{version}.zip")
+        shutil.copy2(addon, out / f"Stitches-Atelier-Blender-{version}.zip")
     if target in ("all", "godot"):
         shutil.copy2(demo, out)
     if os.getenv("GITHUB_OUTPUT"):

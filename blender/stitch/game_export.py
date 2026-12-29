@@ -165,7 +165,7 @@ class STITCH_OT_check_game(bpy.types.Operator):
 
 class STITCH_PT_game_export(bpy.types.Panel):
     bl_label='Game export'
-    bl_category='Stitch'
+    bl_category = "Stitches — Atelier"
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_order=3

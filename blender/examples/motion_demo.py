@@ -1,6 +1,7 @@
 import bpy,sys,os,math
 sys.path.insert(0, os.path.abspath("blender"))
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 import stitch
 from stitch import closures as c,atelier
 from stitch.presentation import mat
@@ -102,8 +103,8 @@ for i in range(2):
         f.count=6
         f.spacing=98
         f.start=14
-        f.diameter=29
-        f.inset=13
+        f.diameter=21
+        f.inset=11
         bpy.ops.stitch.trim()
         stitch.tools.activate(ctx,o)
     bpy.ops.stitch.motion(mode='BUTTON' if i else 'ZIP')
@@ -126,7 +127,7 @@ stitch.tools.activate(ctx,items[0])
 sc.frame_set(1)
 sc.render.filepath='//frames/look'
 os.makedirs('frames/atelier',exist_ok=True)
-if not os.environ.get('PREVIEW_ONLY'):
+if not os.environ.get('PREVIEW_ONLY') and '--check' not in sys.argv:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('Motion.blend'))
 for f in range(1,86):
     sc.frame_set(f)
@@ -139,6 +140,18 @@ for f in range(1,86):
             if f==44: assert max(gaps)<.001
             if f in (8,81): assert min(gaps)>.06
             if f==26: assert min(gaps)<.001 and max(gaps)>.06
-    if os.environ.get('CHECK_ONLY'):continue
+    jacket=items[1]
+    fabric=BVHTree.FromObject(jacket,ctx.evaluated_depsgraph_get())
+    buttons=c.row_items(jacket)
+    assert len(buttons)==6
+    for button in buttons:
+        local=jacket.matrix_world.inverted()@button.matrix_world
+        hardware=BVHTree.FromPolygons([local@v.co for v in button.data.vertices],
+                                      [tuple(face.vertices) for face in button.data.polygons])
+        assert not fabric.overlap(hardware),(f,button.name,'embedded')
+        assert fabric.find_nearest(local.translation)[3]<.002,(f,button.name,'floating')
+        if f==44:assert abs(local.translation.x)<.002,(f,button.name,'off centre')
+    if os.environ.get('CHECK_ONLY') or '--check' in sys.argv:continue
     sc.render.filepath=os.path.abspath('frames/atelier/look%03d.png'%f)
     bpy.ops.render.render(write_still=True)
+print("Checked 85 closure frames",flush=True)

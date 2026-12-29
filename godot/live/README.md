@@ -1,4 +1,4 @@
-# Stitch live cloth • Godot 4.5.1
+# Stitches — Atelier | Live cloth • Godot 4.5.1
 
 Open project.godot and run F5. Press 1, 2 or 3 for front, side or back. Space pauses. F toggles a crosswind. Camera controls also work while paused. Include *.dat in non-resource export filters for packaged games.
 

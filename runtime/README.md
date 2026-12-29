@@ -1,6 +1,6 @@
-# Stitch interactive cloth
+# Stitches — Atelier | Interactive cloth
 
-This source kit runs constraints at playback time. Load zip.stc or buttons.stc to try it. Export more meshes through Stitch → Game export → Export interactive cloth. For safety use your own trusted files. The renderer samples display a simulation mesh. Blender materials, rendered teeth, pocket trim and button meshes are separate art assets.
+This source kit runs constraints at playback time. Load zip.stc or buttons.stc to try it. Export more meshes through Stitches — Atelier → Game export → Export interactive cloth. For safety use your own trusted files. The renderer samples display a simulation mesh. Blender materials, rendered teeth, pocket trim and button meshes are separate art assets.
 
 ## Godot 4
 

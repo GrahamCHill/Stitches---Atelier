@@ -16,7 +16,7 @@ def lower(labels,centers):
     return [caption(title,f'{x}-text_w/2',1019,27) for title,x in zip(labels,centers)]
 
 def title(main):
-    filters=[caption('STITCH   /   LIVE CLOTH',48,25,27,mint,True), caption(main,'960-text_w/2',24,29,cream,True)]
+    filters=[caption('STITCHES  /  ATELIER',48,25,27,mint,True), caption(main,'960-text_w/2',24,29,cream,True)]
     for action,start,end in [('JUMP',0,39),('CROUCH',40,79),('TURN',80,119)]:
         filters.append(caption(action,'1872-text_w',25,27,mint,True,f":enable='between(n,{start},{end})'"))
     return filters

@@ -84,10 +84,14 @@ def pairs(obj):
             raise ValueError("Geometry changed. Mark the opening again")
     elif obj.get('split',obj.get('cut')=='JACKET') and mesh.attributes.get('stitch_layout'):
         paths=[[],[]]
+        # Side membership must survive sculpting, translating the pattern
+        # away from the origin and closing the two plackets together.
+        original=mesh.attributes.get('stitch_original')
         for i,d in enumerate(mesh.attributes['stitch_layout'].data):
             u,_,part=d.vector
             if abs(u)<1e-5 and part== -1:
-                paths[int(vs[i].co.x>0)].append(i)
+                x=original.data[i].vector.x if original else vs[i].co.x
+                paths[int(x>0)].append(i)
         for path in paths:
             path.sort(key=lambda i:vs[i].co.z)
     else:
@@ -123,7 +127,7 @@ def protect_edges(obj):
     mod=obj.modifiers.get('Atelier | Relax')
     if not mod:
         return
-    name='Stitch | Closed edges'
+    name='Stitch | Closed edges' if obj.vertex_groups.get('Stitch | Closed edges') else 'Stitches — Atelier | Closed edges'
     if mod.vertex_group and mod.vertex_group!=name:
         return
     group=obj.vertex_groups.get(name)
@@ -182,7 +186,7 @@ def springs(ctx,obj,kind,links):
     for detail in obj.children:
         if detail.get('stitch_zip') or detail.get('stitch_follow')!='FLEX':
             continue
-        follow=detail.modifiers.get('Stitch | Follow cloth')
+        follow=detail.modifiers.get('Stitches — Atelier | Follow cloth') or detail.modifiers.get('Stitch | Follow cloth')
         if not follow or follow.target!=obj or not follow.is_bound:
             continue
         with ctx.temp_override(object=detail,active_object=detail):
@@ -193,9 +197,11 @@ def springs(ctx,obj,kind,links):
                 raise ValueError('Rebind the surface detail '+detail.name)
 
 
-def button_links(obj,positions):
+def button_links(obj,positions,side=None):
     rows=pairs(obj)
     vs=obj.data.vertices
+    if side is not None:
+        return [min(rows,key=lambda ij:abs(vs[ij[side]].co.z-p.z)) for p in positions]
     return [min(rows,key=lambda ij:min((vs[i].co-p).length_squared for i in ij)) for p in positions]
 
 
@@ -205,6 +211,9 @@ def rigid(ctx,ob,target,anchor=None):
     world=ob.matrix_world.copy()
     local=target.matrix_world.inverted_safe()@world.translation if anchor is None else anchor
     mesh=target.data
+    evaluated=target.evaluated_get(ctx.evaluated_depsgraph_get()).data
+    if len(evaluated.vertices)==len(mesh.vertices) and len(evaluated.polygons)==len(mesh.polygons):
+        mesh=evaluated
     mesh.calc_loop_triangles()
     tris=[tuple(t.vertices) for t in mesh.loop_triangles]
     if not tris:
@@ -231,7 +240,7 @@ def bind(ctx,ob,target,flex=False,anchor=None):
         ob.parent=target
         ob.parent_type='OBJECT'
         ob.matrix_world=world
-        mod=ob.modifiers.new('Stitch | Follow cloth','SURFACE_DEFORM')
+        mod=ob.modifiers.new('Stitches — Atelier | Follow cloth','SURFACE_DEFORM')
         mod.target=target
         activate(ctx,ob)
         ctx.view_layer.update()
@@ -256,7 +265,7 @@ def detach(ctx,ob):
     ctx.view_layer.update()
     world=ob.matrix_world.copy()
     for m in list(ob.modifiers):
-        if m.type=='SURFACE_DEFORM' and m.name.startswith("Stitch | Follow"):
+        if m.type=='SURFACE_DEFORM' and m.name.startswith(("Stitch | Follow","Stitches — Atelier | Follow")):
             ob.modifiers.remove(m)
     ob.parent=None
     ob.parent_type='OBJECT'
@@ -458,7 +467,7 @@ class STITCH_OT_closure(bpy.types.Operator):
 
 class STITCH_PT_closure(bpy.types.Panel):
     bl_label="Cloth closures"
-    bl_category="Stitch"
+    bl_category = "Stitches — Atelier"
     bl_space_type="VIEW_3D"
     bl_region_type="UI"
     bl_order=2

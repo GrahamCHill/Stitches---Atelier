@@ -137,7 +137,7 @@ def assemble(ctx):
             uvs.append((loop.uv+offset)/cols)
         records.append(dict(source=ob["outline_source"], order=list(ob["order"]),
                             original=list(ob["original"]), matrix=[x for row in mat for x in row]))
-    obj = create(ctx,"Stitch | Custom",points,faces,origin)
+    obj = create(ctx,"Stitches — Atelier | Custom",points,faces,origin)
     obj["panels"] = records
     obj["stitched"] = True
     mesh = obj.data
@@ -150,7 +150,7 @@ def assemble(ctx):
     attr = mesh.attributes.new("pattern_id",'INT','POINT')
     for item,slot in zip(attr.data,ids):
         item.value = slot
-    mesh.materials.append(bpy.data.materials.get("Stitch Indigo") or bpy.data.materials.new("Stitch Indigo"))
+    mesh.materials.append(bpy.data.materials.get("Stitches — Atelier Indigo") or bpy.data.materials.new("Stitches — Atelier Indigo"))
     for f in mesh.polygons:
         f.use_smooth = True
     cloth = obj.modifiers.new("Custom sewing",'CLOTH')
@@ -161,7 +161,7 @@ def assemble(ctx):
     cloth.collision_settings.self_distance_min = .004
     body = ctx.scene.stitch.body
     if body and not any(m.type=='COLLISION' for m in body.modifiers):
-        body.modifiers.new("Stitch collision",'COLLISION')
+        body.modifiers.new("Stitches — Atelier collision",'COLLISION')
     for ob in panels:
         ob.hide_render = True
         ob.hide_set(True)

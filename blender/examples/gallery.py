@@ -35,7 +35,7 @@ def label(name,x,z,size):
     t.align_x = 'CENTER'
     t.size = size
 
-label('S T I T C H    /    S T U D I O      +      1 . 1',0,1.42,.13)
+label('S T I T C H E S    /    A T E L I E R      +      1 . 1',0,1.42,.13)
 colors = [(.12,.38,.47),(.8,.29,.19),(.49,.21,.39),(.19,.3,.59),
           (.08,.49,.42),(.68,.35,.12),(.37,.29,.67),(.68,.16,.24)]
 for index,k in enumerate([0,1,2,5,3,4,6,7]):

@@ -128,7 +128,7 @@ def copy_finish(ctx,src,s,hung):
             obj['atelier_top']=top
             obj['atelier_lower']=lower
         keep=hung and s.preserve and (src.get('atelier_settings') or len(src.data.materials)>1
-                or any(m and m.name!='Stitch Indigo' for m in src.data.materials))
+                or any(m and m.name not in ('Stitch Indigo','Stitches — Atelier Indigo') for m in src.data.materials))
         for child in src.children:
             if not child.get('stitch_follow'):
                 continue
@@ -250,7 +250,7 @@ class STITCH_PT_atelier(bpy.types.Panel):
     bl_label="Atelier"
     bl_space_type="VIEW_3D"
     bl_region_type="UI"
-    bl_category="Stitch"
+    bl_category = "Stitches — Atelier"
     bl_order=0
 
     def draw(self,ctx):

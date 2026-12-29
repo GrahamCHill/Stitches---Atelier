@@ -96,7 +96,7 @@ def audit_selection(ctx):
             results[f]=row
     finally:
         scene.frame_set(original)
-    report=bpy.data.texts.new('Stitch triangle contacts.json')
+    report=bpy.data.texts.new('Stitches — Atelier triangle contacts.json')
     report.write(json.dumps(results,indent=2))
     return report.name,sum(any(row.values()) for row in results.values())
 
