@@ -11,6 +11,7 @@ var output="res://../frames/live41/"
 var cam
 var viewport
 var held=false
+var studio=ShaderMaterial.new()
 
 func quit(code=0):
     get_tree().quit(code)
@@ -20,12 +21,15 @@ func _ready():
 
 func setup():
     viewport=root
+    if "--gallery" in OS.get_cmdline_user_args():
+        root.content_scale_size=Vector2i(1280,720)
+        output="res://../frames/gallery/"
     var env=Environment.new()
     env.background_mode=Environment.BG_COLOR
     env.background_color=Color("495463")
     env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color=Color("dde6ef")
-    env.ambient_light_energy=0.35
+    env.ambient_light_color=Color("e6edf5")
+    env.ambient_light_energy=0.22
     env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
     var world=WorldEnvironment.new()
     world.environment=env
@@ -33,24 +37,22 @@ func setup():
     cam=Camera3D.new()
     cam.projection=Camera3D.PROJECTION_ORTHOGONAL
     cam.size=2.99
-    cam.position=Vector3(0,1.76,8)
+    cam.position=Vector3(0,2.55,8)
     root.add_child(cam)
-    cam.look_at(Vector3(0,.9,0))
+    cam.look_at(Vector3(0,1.03,0))
     cam.current=true
     var ground=MeshInstance3D.new()
     var floor_mesh=PlaneMesh.new()
     floor_mesh.size=Vector2(100,100)
-    var mat=StandardMaterial3D.new()
-    mat.albedo_color=Color("576474")
-    mat.roughness=1.0
-    floor_mesh.material=mat
+    studio.shader=preload("res://studio.gdshader")
+    floor_mesh.material=studio
     ground.mesh=floor_mesh
     ground.position.y=-.04
     root.add_child(ground)
     for i in range(3):
         var light=DirectionalLight3D.new()
-        light.rotation_degrees=[Vector3(-47,-32,0),Vector3(-27,145,0),Vector3(-25,40,0)][i]
-        light.light_energy=[.61,.38,.13][i]
+        light.rotation_degrees=[Vector3(-42,-42,0),Vector3(-22,145,0),Vector3(-25,40,0)][i]
+        light.light_energy=[.59,.63,.12][i]
         light.light_color=[Color("fff2de"),Color("e2efff"),Color("e1edff")][i]
         light.shadow_enabled=i==0
         light.shadow_bias=.32
@@ -68,6 +70,38 @@ var clock=0.0
 func block(file):
     return file.get_buffer(file.get_32())
 
+# The exported mesh names identify the sample outfits. Other surfaces keep their imported tint.
+const SWATCHES={
+    "TEE":["bfad91"], "CARGO":["667059","343f36","545d4c"],
+    "HOODIE":["23746d","124c49"], "JACKET":["bd582f","703725"],
+    "GOWN":["913652","502337"],
+    "GOWN_1_Bound_neckline_and_welts":["d9ad78","682039"],
+    "JACKET_1_Bound_neckline_and_welts":["552d22","e2985b"],
+    "HOODIE_2_Pocket_construction":["216962","71a69a"],
+    "CARGO_1_Pocket_construction":["525c4c","91937a","ba9153","353f35"],
+    "JACKET_2_Pocket_construction":["984327","e2a068","ba9153","632f21"]
+}
+
+func finish(mat,part:String,k:int,color):
+    var tint=Color(color[0],color[1],color[2]).linear_to_srgb()
+    var cloth=true
+    var metal=false
+    if part.ends_with("_Model"):
+        tint=Color(["928c82","242932","453d35","15181c"][k])
+        cloth=k==1
+    elif "_Shoe" in part:
+        tint=Color("24272b" if k==0 else "c9bfa9")
+        cloth=false
+    elif part in SWATCHES and k<SWATCHES[part].size():
+        tint=Color(SWATCHES[part][k])
+    if ("Pocket" in part and k==2) or ("cords" in part and k==0) or "Zip" in part:
+        metal=true
+        cloth=false
+    mat.set_shader_parameter("tint",tint)
+    mat.set_shader_parameter("textile",cloth)
+    mat.set_shader_parameter("hardware",metal)
+    mat.set_shader_parameter("ribbed",k==1 and part in OUTFITS)
+
 func load_outfits():
     for i in 4:
         var file=FileAccess.open("res://"+OUTFITS[i]+".dat",FileAccess.READ)
@@ -75,7 +109,7 @@ func load_outfits():
         solver.setup(block(file).to_float32_array(),block(file).to_int32_array())
         solvers.append(solver)
         var pivot=Node3D.new()
-        pivot.position.x=(i-1.5)*1.38
+        pivot.position.x=(i-1.5)*1.21
         root.add_child(pivot)
         models.append(pivot)
         for j in file.get_32():
@@ -96,7 +130,7 @@ func load_outfits():
                 var mat=ShaderMaterial.new()
                 mat.shader=shader
                 mat.set_shader_parameter("motion",solver.tex)
-                mat.set_shader_parameter("tint",Color(color[0],color[1],color[2]).linear_to_srgb())
+                finish(mat,String(node.name),k,color)
                 m.surface_set_material(k,mat)
                 materials.append(mat)
             node.mesh=m
@@ -115,6 +149,7 @@ func pose(time):
     return Vector4(jump,bend,TAU*turn,.51*sin(TAU*turn))
 
 func tick(action):
+    studio.set_shader_parameter("lift",action.x)
     for mat in materials:mat.set_shader_parameter("action",action)
     for solver in solvers:
         var goals=solver.rest.duplicate()
@@ -138,7 +173,7 @@ func tick(action):
 
 func view(i):
     angle=i
-    cam.size=3.16
+    cam.size=2.72
     for model in models:model.rotation.y=angles[i]
 
 func start():
@@ -162,11 +197,15 @@ func start():
             if frame%40==0:
                 for solver in solvers:solver.peak=0.;solver.contacts=0
             for step in 3:tick(pose((frame*3+step)/60.))
-            await RenderingServer.frame_post_draw
-            var pic=root.get_texture().get_image()
-            if pic.save_png(output+"view%d_%03d.png"%[i,frame])!=OK:
-                quit(2)
-                return
+            var gallery="--gallery" in OS.get_cmdline_user_args()
+            if not gallery or "--all-views" in OS.get_cmdline_user_args() or i==0 or frame==[0,15,58][i]:
+                await RenderingServer.frame_post_draw
+                var pic=root.get_texture().get_image()
+                var path=output+"view%d_%03d"%[i,frame]
+                var error=pic.save_jpg(path+".jpg",.97) if gallery else pic.save_png(path+".png")
+                if error!=OK:
+                    quit(2)
+                    return
             if frame%40==39:
                 for j in 4:
                     var solver=solvers[j]
@@ -182,12 +221,24 @@ func verify_motion():
     if solvers.size()!=4 or items.is_empty():
         quit(1)
         return
+    var trace
+    if "--trace" in OS.get_cmdline_user_args():
+        DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
+        trace=FileAccess.open(output+"motion.bin",FileAccess.WRITE)
+        if not trace:
+            quit(1)
+            return
     for action in 3:
         view(action)
         for solver in solvers:
             solver.peak=0.
         for step in 120:
-            tick(pose(action*2.+step/60.))
+            var state=pose((action*120+step)/60.)
+            tick(state)
+            if trace:
+                trace.store_buffer(PackedFloat32Array([state.x,state.y,state.z,state.w]).to_byte_array())
+                for solver in solvers:
+                    trace.store_buffer(solver.image.get_data())
             for solver in solvers:
                 for p in solver.x:
                     if not p.is_finite():

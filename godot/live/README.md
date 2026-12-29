@@ -4,6 +4,12 @@ Open project.godot and run F5. Press 1, 2 or 3 for front, side or back. Space pa
 
 The four static DAT files contain rest vertices, normals, triangle indices, materials, particle connections and garment attachment weights. No animation clips, cached cloth frames or morph targets are loaded. The demo drives a shared analytic character pose on the GPU and the solver targets on the CPU. Gravity, inertia, wind, distance constraints and pose tethers drive the cloth at 60 Hz. Each detail vertex interpolates four simulation offsets from its garment. Rigid hardware does not have independent dynamics.
 
+## Fit and appearance
+
+The demo uses fitted rest meshes. The Blender data generator measures the distance to the posed body, smooths the adjustment across neighbouring vertices and reduces it around body contacts. The skirt flare and upper hood keep their volume. Set `STITCH_FIT=0` when running `godot/tools/prepare41.py` on the original Game40 scene to retain the original ease. Values between 0 and 1 blend the two fits.
+
+Edit `SWATCHES` in `stage.gd` for garment colours. The sample uses separate fabric, ribbing and metal finishes. The studio floor is a visual effect and does not participate in collisions.
+
 ## Connect an animated Skeleton3D
 
 For a small skinned garment with four weights per vertex, call this after the character enters the tree. Supply your own existing skinned mesh with an indexed triangle surface, normals, no morphs, no material overrides, and unused CUSTOM0 and CUSTOM1. The garment must be in the same metre-scale rest coordinate system as the skeleton. Use one driver per garment. The helper uses a solid tint shader on a new mesh resource and supports up to 8192 unique positions. Use smaller proxies for performance.
@@ -19,7 +25,19 @@ For a small skinned garment with four weights per vertex, call this after the ch
 
 The driver reads bone poses and root motion every physics tick, independently of the animation source. Pins are strong tethers. Higher values reduce free motion. For a separately weighted proxy use bind with four bone indices and normalized influences per particle. The demo uses its own precomputed attachment channels. Custom accessories must be assigned the matching particle indices and weights on CUSTOM0 and CUSTOM1.
 
+## Dynamic clearance
+
+The sample limits each vertex's travel using local body clearance. A weight of zero at the shoulder support follows the pose exactly. Other points keep their simulated displacement up to a local limit. The sum of the four sample weights encodes the fraction of a 50 mm maximum. The shader normalizes them before limiting displacement. This convention applies only to the supplied demo meshes. The skinned character driver retains ordinary weights.
+
+The hoodie pocket uses four common support particles. The cargo pockets and their backing fabric share a support patch on each leg. These bindings and the edge corrections are generated in `godot/tools/prepare41.py` in the source repository. Keep the updated DAT files and shader together.
+
 ## Test scope
+
+From the source repository, run `python godot/tools/audit_all.py` with Blender and Godot on PATH or set the `BLENDER` and `GODOT` executable paths. This records the live solver textures and pose parameters at 60 Hz, then runs one background Blender process per outfit. The test reconstructs the vertex shader positions on the CPU, so changes to the vertex shader must also be reflected in `check_motion.py`.
+
+The audit checks all pairs of meshes within each outfit and nonadjacent triangles within each garment, trim and shoe. It skips self-tests on the character's own body and triangles sharing a vertex. It writes `godot/frames/live41/intersections.json` and fails if any step has a crossing. Camera changes are rigid rotations of the same geometry. The check covers discrete steps, not contacts between them.
+
+For all three camera views, run the project with `-- --capture --gallery --all-views`, then run `python tools/media/motion_views.py` from the repository root with FFmpeg on PATH. The videos go to `artifacts/motion/`.
 
 Run the project with -- --capture to repeat three views at 20 fps. Frames go to ../frames/live41. Each results.json row gives view index, outfit, action index (jump, crouch, turn), peak particle offset in metres, and the number of contact corrections across solver iterations. These counts measure solver activity. They are not mesh intersection counts. The collision approximation uses local tangent planes and bounded travel. There is no triangle self-collision or continuous collision detection. Rapid movements or tight folds can clip.
 

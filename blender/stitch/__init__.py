@@ -13,7 +13,7 @@ CUTS = [
     ("PEPLUM", "Peplum top", ""), ("DRESS", "Dress", ""),
     ("HIGHLOW", "High-low dress", ""), ("SKIRT", "Skirt", ""),
     ("FLUTE", "Fluted skirt", ""), ("BIAS", "Asymmetric skirt", ""),
-    ("HOODIE", "Hoodie", ""), ("TEE", "Oversized T-shirt", ""),
+    ("HOODIE", "Hoodie", ""), ("TEE", "T-shirt", ""),
     ("CARGO", "Cargo trousers", ""), ("JACKET", "Open jacket", ""),
     ("GOWN", "Sleeved dress", "")]
 SKIRTS = {'SKIRT', 'FLUTE', 'BIAS'}
@@ -44,7 +44,9 @@ class StitchSettings(bpy.types.PropertyGroup):
     chest: FloatProperty(name="Chest (cm)", default=96, min=30, max=220)
     waist: FloatProperty(name="Waist (cm)", default=78, min=25, max=220)
     hips: FloatProperty(name="Hips (cm)", default=102, min=30, max=240)
-    ease: FloatProperty(name="Ease (cm)", default=6, min=0, max=50)
+    ease: FloatProperty(name="Ease (cm)", default=4, min=0, max=50)
+    relaxed_cut: bpy.props.BoolProperty(name="Relaxed cut", default=False,
+        description="Use the original boxy torso and full sleeves when drafting a new garment")
     flare: FloatProperty(name="Hem flare (cm)", default=40, min=0, max=200)
     length: FloatProperty(name="Below waist (cm)", default=62, min=24, max=140)
     density: IntProperty(name="Panel columns", default=32, min=8, max=64, step=2)
@@ -98,6 +100,11 @@ def draft(ctx, s):
         hem = max(s.hips + 8, chest)
         profile = [(-bottom, hem - (10 if s.style == 'HOODIE' else 0)),
                    (-bottom+5, hem), (25, chest), (44, chest*.96)]
+        if not s.relaxed_cut:
+            chest = max(s.chest, s.waist) + (6 if s.style == 'HOODIE' else 4)
+            waist = max(s.waist + 4, chest * .88)
+            hem = max(s.hips + 2, waist)
+            profile = [(-bottom, hem), (0, waist), (25, chest), (44, chest*.96)]
     elif s.style == 'CARGO':
         profile = [(-26, s.hips+12), (-16, s.hips+10), (-4, s.waist+4), (0, s.waist)]
     points, faces = [], []
@@ -136,6 +143,7 @@ def draft(ctx, s):
     obj["opening"]=s.opening/100
     obj["sleeve_length"]=max(.1,s.sleeve_length/100) if s.sleeve_length else {'TEE':.235,'GOWN':.31}.get(s.style,.54)
     obj["cuff"]=s.cuff
+    obj["relaxed_cut"]=s.relaxed_cut
     obj["gathers"]=s.gathers/100
     obj["pleats"]=min(s.pleats,max(2,n//4))
     obj["fullness"] = s.folds
@@ -391,6 +399,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
             ui.prop(s, "angle")
             ui.prop(s,"sleeve_length")
             ui.prop(s,"cuff")
+            if s.style in {'TEE','JACKET','HOODIE'}:
+                ui.prop(s,"relaxed_cut")
         if s.style not in SKIRTS|{'CARGO'}:
             if s.style!='JACKET':
                 ui.prop(s,'split')

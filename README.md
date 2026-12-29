@@ -17,6 +17,8 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 
 ## Blender gallery
 
+New tees, hoodies and jackets have a shaped waist and tapered sleeves. Adjust **Ease (cm)** for room around the body, or enable **Relaxed cut** before drafting for a boxier silhouette.
+
 ![A striped tee, rust dress and plaid skirt hanging on wooden hangers](docs/media/collection.jpg)
 
 | Neckline and stitching | Belts and jewellery |
@@ -25,7 +27,7 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 
 ### Animated closures
 
-The jacket on the left uses a single control for zipper travel. On the right, each button has its own keyframes.
+The fitted jackets use the same pattern. The jacket on the left uses a single control for zipper travel. On the right, each button has its own keyframes.
 
 ![Two fitted jackets demonstrate zipper travel and individually animated buttons](docs/media/closures.gif)
 
@@ -38,6 +40,27 @@ Watch the hoodie, zip jacket, cargo trousers and sleeved dress through a jump, c
 | Jump · side view | Crouch · rear view |
 | :---: | :---: |
 | ![Four characters airborne in profile](docs/media/jump.jpg) | ![Rear view of the four outfits as the characters crouch](docs/media/crouch.jpg) |
+
+<details>
+<summary>Inspect the landing from three angles</summary>
+
+The views below show the same landing at simulation step 68, counting from zero. The cargo pocket and backing fabric now move together under the impact.
+
+**Front**
+
+![Front view of the four fitted outfits on landing](docs/media/landing-front.jpg)
+
+**Side**
+
+![Side view of the waistbands, cargo pockets and dress on landing](docs/media/landing-side.jpg)
+
+**Back**
+
+![Rear view of the hood, jacket hem, trousers and dress on landing](docs/media/landing-back.jpg)
+
+Run `python godot/tools/audit_all.py` to repeat the [frame-by-frame intersection checks](godot/live/README.md#test-scope) on all four outfits and their accessories.
+
+</details>
 
 In the [Godot project](godot/live/README.md), use **1**, **2** and **3** to switch views, **Space** to pause and **F** to toggle a crosswind.
 

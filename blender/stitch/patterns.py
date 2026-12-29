@@ -51,6 +51,8 @@ def extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain):
                 blend = min(1, t*length/.135)
                 blend = blend*blend*(3-2*blend)
                 r = {'TEE': .095+.005*t, 'GOWN': .088-.021*t}.get(cut, .091-.028*t)
+                if cut in {'TEE','HOODIE','JACKET'} and not src.get('relaxed_cut',True):
+                    r *= 1 - (.25 if cut=='TEE' else .13)*t*t*(3-2*t)
                 if cut in {'HOODIE','JACKET','GOWN'} or length>.36:
                     elbow = math.exp(-((t-.55)/.125)**2)
                     r *= 1 + src.get("fullness",0)*.065*math.sin(41*t+3*math.cos(2*pi*u))*elbow

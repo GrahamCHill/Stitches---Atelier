@@ -148,7 +148,9 @@ def tailor(obj,form,s):
     mesh=obj.data
     scale=form.scale
     height=form.shoulder
-    loose=s.ease/630+(.015 if (s.style=='HOODIE' or s.style=='TEE' and not s.soft_cut) else 0)
+    # Let Ease control the extra room in hoodies and boxy tees too.
+    relaxed=s.style=='HOODIE' or (s.style=='TEE' and not s.soft_cut)
+    loose=s.ease/630+((.015 if s.relaxed_cut else .0015*min(s.ease,10)) if relaxed else 0)
     allowance=.005*scale+loose
     split=obj.get('split')
     skirt=s.style in {'SKIRT','BIAS','FLUTE'}
