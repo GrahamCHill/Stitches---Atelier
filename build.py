@@ -70,6 +70,11 @@ with tempfile.TemporaryDirectory() as tmp:
         base = [godot, "--headless", "--path", work / "demo"]
         run(*base, "--script", "res://test_driver.gd", marker="Skinned test particles")
         run(*base, "--", "--verify", marker="Verified 360 cloth steps")
+        run(*base, "--", "--verify-shoes", "--trace", marker="Verified 840 footwear frames")
+        if target == "all":
+            run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
+                "-P", repo / "godot/tools/check_shoes.py", "--", "--trace", "--package",
+                marker="840 shoe frames {}")
     if target in ("all", "blender"):
         shutil.copy2(addon, out / f"Stitches-Atelier-Blender-{version}.zip")
     if target in ("all", "godot"):

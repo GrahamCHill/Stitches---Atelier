@@ -12,8 +12,8 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 
 | Download | Purpose | How to use it |
 | --- | --- | --- |
-| **Stitches-Atelier-Blender-4.2.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitches — Atelier. |
-| **Stitches-Atelier-Godot-4.2.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
+| **Stitches-Atelier-Blender-4.2.1.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitches — Atelier. |
+| **Stitches-Atelier-Godot-4.2.1.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
 
 ## Blender gallery
 
@@ -43,7 +43,9 @@ To create standalone footwear, clear **Avatar** and place the 3D cursor on the f
 - Set length, width, ankle spacing and sole thickness in millimetres. Trainers and boots have adjustable lace rows. Socks have an adjustable cuff height.
 - Change the upper, panel and thread colours. Each foot is a separate editable mesh with UVs and material slots.
 
-To reproduce the footage, run `blender -b --factory-startup --python-exit-code 1 -P blender/examples/footwear_motion.py -- --render` followed by `python tools/media/footwork.py` with FFmpeg on PATH. The video is written to `artifacts/motion/footwear.mp4`. The Godot sample keeps its existing foot meshes and adds panel, sole and lace detail in the shader.
+To reproduce the footage, run `blender -b --factory-startup --python-exit-code 1 -P blender/examples/footwear_motion.py -- --render` followed by `python tools/media/footwork.py` with FFmpeg on PATH. The video is written to `artifacts/motion/footwear.mp4`. In Godot, press **Tab** to open the [footwear studio](godot/live/README.md#footwear-studio). Use **1–6** to switch designs and **Space** to pause. This separate view shows both runners and their fitted sportswear. The original four live cloth outfits retain their existing shoes.
+
+![Godot footwear studio with both runners and enlarged foot details](docs/media/godot-footwear.jpg)
 
 ### Animated closures
 

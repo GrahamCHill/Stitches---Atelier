@@ -12,6 +12,8 @@ var cam
 var viewport
 var held=false
 var studio=ShaderMaterial.new()
+var ground
+var shoes=false
 
 func quit(code=0):
     get_tree().quit(code)
@@ -33,22 +35,22 @@ func setup():
     env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
     var world=WorldEnvironment.new()
     world.environment=env
-    root.add_child(world)
+    add_child(world)
     cam=Camera3D.new()
     cam.projection=Camera3D.PROJECTION_ORTHOGONAL
     cam.size=2.99
     cam.position=Vector3(0,2.55,8)
-    root.add_child(cam)
+    add_child(cam)
     cam.look_at(Vector3(0,1.03,0))
     cam.current=true
-    var ground=MeshInstance3D.new()
+    ground=MeshInstance3D.new()
     var floor_mesh=PlaneMesh.new()
     floor_mesh.size=Vector2(100,100)
     studio.shader=preload("res://studio.gdshader")
     floor_mesh.material=studio
     ground.mesh=floor_mesh
     ground.position.y=-.04
-    root.add_child(ground)
+    add_child(ground)
     for i in range(3):
         var light=DirectionalLight3D.new()
         light.rotation_degrees=[Vector3(-42,-42,0),Vector3(-22,145,0),Vector3(-25,40,0)][i]
@@ -59,7 +61,7 @@ func setup():
         light.shadow_normal_bias=1.45
         light.directional_shadow_max_distance=13
         light.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
-        root.add_child(light)
+        add_child(light)
 
 var solvers=[]
 var materials=[]
@@ -114,7 +116,7 @@ func load_outfits():
         solvers.append(solver)
         var pivot=Node3D.new()
         pivot.position.x=(i-1.5)*1.21
-        root.add_child(pivot)
+        add_child(pivot)
         models.append(pivot)
         for j in file.get_32():
             var node=MeshInstance3D.new()
@@ -182,6 +184,14 @@ func view(i):
 
 func start():
     setup()
+    var args=OS.get_cmdline_user_args()
+    shoes=get_tree().get_meta("shoes","--shoes" in args or "--verify-shoes" in args)
+    if shoes:
+        if "--capture" in args:root.content_scale_size=Vector2i(3840,2160)
+        var gallery=preload("res://footwear.gd").new()
+        add_child(gallery)
+        gallery.start(self)
+        return
     load_outfits()
     print("Device ",RenderingServer.get_video_adapter_name()," meshes ",items.size())
     view(0)
@@ -190,6 +200,10 @@ func start():
         return
     capture="--capture" in OS.get_cmdline_user_args()
     if not capture:
+        var hint=Label.new()
+        hint.text="Tab   Footwear studio"
+        hint.position=Vector2(18,15)
+        add_child(hint)
         playing=true
         return
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
@@ -265,6 +279,11 @@ func _physics_process(dt):
 func _input(event):
     if event is InputEventKey and event.pressed:
         if event.keycode==KEY_ESCAPE:quit()
+        if event.keycode==KEY_TAB and not event.echo:
+            get_tree().set_meta("shoes",not shoes)
+            get_tree().reload_current_scene()
+            return
+        if shoes:return
         if event.keycode==KEY_SPACE:held=not held
         if event.keycode in [KEY_1,KEY_2,KEY_3]:view(event.keycode-KEY_1)
         if event.keycode==KEY_F:

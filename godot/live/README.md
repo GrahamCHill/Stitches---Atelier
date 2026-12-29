@@ -2,7 +2,9 @@
 
 Open project.godot and run F5. Press 1, 2 or 3 for front, side or back. Space pauses. F toggles a crosswind. Camera controls also work while paused. Include *.dat in non-resource export filters for packaged games.
 
-The four static DAT files contain rest vertices, normals, triangle indices, materials, particle connections and garment attachment weights. No animation clips, cached cloth frames or morph targets are loaded. The demo drives a shared analytic character pose on the GPU and the solver targets on the CPU. Gravity, inertia, wind, distance constraints and pose tethers drive the cloth at 60 Hz. Each detail vertex interpolates four simulation offsets from its garment. Rigid hardware does not have independent dynamics.
+Press **Tab** to switch to the footwear studio. **1–6** select court trainers, lace-up boots, loafers, strap sandals, slides or ribbed socks. **Space** pauses. Both runners appear from the front, side and back. Start directly with `godot --path godot/live -- --shoes`.
+
+The four original outfit DAT files contain rest vertices, normals, triangle indices, materials, particle connections and garment attachment weights. No animation clips, cached cloth frames or morph targets are loaded. The demo drives a shared analytic character pose on the GPU and the solver targets on the CPU. Gravity, inertia, wind, distance constraints and pose tethers drive the cloth at 60 Hz. Each detail vertex interpolates four simulation offsets from its garment. Rigid hardware does not have independent dynamics.
 
 ## Fit and appearance
 
@@ -42,3 +44,19 @@ For all three camera views, run the project with `-- --capture --gallery --all-v
 Run the project with -- --capture to repeat three views at 20 fps. Frames go to ../frames/live41. Each results.json row gives view index, outfit, action index (jump, crouch, turn), peak particle offset in metres, and the number of contact corrections across solver iterations. These counts measure solver activity. They are not mesh intersection counts. The collision approximation uses local tangent planes and bounded travel. There is no triangle self-collision or continuous collision detection. Rapid movements or tight folds can clip.
 
 Run Godot with --headless --script test_driver.gd to check a two-bone rig and the attach_surface path. The four visual tests use procedural motion. They do not validate arbitrary imported animations or certify a target frame rate.
+
+## Footwear studio
+
+The separate `footwear.dat` contains two rest meshes, fitted running kits, six pairs of editable Blender designs per runner, weights and 35 sampled skeletal poses. Godot skins the meshes at runtime, sharing each result between three views. This mode uses the sampled walk and run cycles. It does not run the four-outfit cloth solver. Each style replaces the previous pair. The sock is a standalone style. The sportswear is a fitted continuous shell with a jersey and cropped trouser finish.
+
+Run these commands from the repository root with Blender 5.1, Godot 4.5.1 and FFmpeg available. Regeneration is optional. Let the export finish before starting Godot.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P blender/examples/godot_shoes.py
+godot --headless --path godot/live -- --verify-shoes --trace
+blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_shoes.py -- --trace
+godot --audio-driver Dummy --path godot/live -- --shoes --capture
+python tools/media/footwork.py --godot
+```
+
+The trace contains the Godot vertex positions before the shared floor correction and view rotation. The checker tests every body against its kit, each foot against both layers and each pair against one another. It checks triangle crossings between objects. It does not evaluate internal intersections within one object or combinations of different shoe styles. The combined build repeats the audit on the extracted package. Captures use a 3840 × 2160 render viewport and a central 3840 × 960 strip. The edited reel repeats each walk twice and each run three times.

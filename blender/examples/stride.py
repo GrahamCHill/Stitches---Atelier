@@ -76,7 +76,7 @@ def skeleton(ctx,body,h,j):
     rig.display_type='WIRE'
     return rig
 
-def pose(rig,j,body,h,index,start,frames):
+def pose(rig,j,body,h,index,start,frames,athletic=False):
     # Foot contacts are separated by half a cycle. Phase zero is heel strike.
     def curve(phase,values):
         x=(phase%1)*len(values)
@@ -109,19 +109,22 @@ def pose(rig,j,body,h,index,start,frames):
             def value(w,r):return (curve(p,w)*(1-run)+curve(p,r)*run)*pi/180
             thigh=value([26,22,9,-6,-14,-4,17,28],[30,17,-5,-21,-9,23,46,41])
             bend=value([6,16,11,7,25,57,50,23],[18,35,36,39,73,99,83,47])
+            if athletic:
+                bend*=.82
+                thigh*=.88
             pitch=value([-10,0,0,7,26,38,12,-3],[0,0,17,48,64,54,18,4])
-            upper,L=swing(side,'upper-leg','knee',direction(thigh,sign*.016))
+            upper,L=swing(side,'upper-leg','knee',direction(thigh,sign*(.073 if athletic else .016)))
             lower,K=swing(side,'knee','ankle',direction(thigh-bend,sign*.012))
             foot=Quaternion(X,pitch)
             q[side+'upper-leg']=hip.inverted()@upper
             q[side+'knee']=upper.inverted()@lower
             q[side+'ankle']=lower.inverted()@foot
-            ankle=j['pelvis']+hip@(j[side+'upper-leg']-j['pelvis'])+direction(thigh,sign*.016)*L+direction(thigh-bend,sign*.012)*K
+            ankle=j['pelvis']+hip@(j[side+'upper-leg']-j['pelvis'])+direction(thigh,sign*(.073 if athletic else .016))*L+direction(thigh-bend,sign*.012)*K
             heights.append(ankle.z+min((foot@v).z for v in soles[side]))
             a=-.14-.39*run-(.31+.36*run)*cos(2*pi*p-.24)
             fore=a+.34+run*.98+.08*sin(2*pi*p)
-            arm,_=swing(side,'shoulder','elbow',direction(a,sign*(.44 if index==3 else .33)))
-            elbow,_=swing(side,'elbow','hand',direction(fore,sign*(.20 if index==3 else .09)))
+            arm,_=swing(side,'shoulder','elbow',direction(a,sign*(.53 if athletic else .44 if index==3 else .33)))
+            elbow,_=swing(side,'elbow','hand',direction(fore,sign*(.31 if athletic else .20 if index==3 else .09)))
             q[side+'shoulder']=chest.inverted()@arm
             q[side+'elbow']=arm.inverted()@elbow
         rise=-min(heights)+run*.034*max(0,-cos(2*cycle-.85))
