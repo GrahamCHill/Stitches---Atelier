@@ -8,10 +8,12 @@ var last := PackedVector3Array()
 var prior := PackedVector3Array()
 var free := PackedFloat32Array()
 var edges := PackedInt32Array()
+var skirt := false
 var trim: int
 var wind := Vector3.ZERO
 
 func _init(track: Dictionary, cut: int, height: float):
+    skirt = cut == 3
     trim = track.trim
     offset.resize(trim)
     velocity.resize(trim)
@@ -19,7 +21,7 @@ func _init(track: Dictionary, cut: int, height: float):
         var p: Vector3 = track.points[i]/height
         var f = 1.-smoothstep(.52,.78,p.y)
         if cut==2: f = .13*(1.-smoothstep(.26,.43,p.y))
-        if cut==3: f = 1.-smoothstep(.31,.57,p.y)
+        if cut==3: f = 1.-smoothstep(.31,.455,p.y)
         if cut==1: f *= smoothstep(.01,.064,absf(p.x))
         free.append(f)
     var faces: PackedInt32Array = track.faces
@@ -45,7 +47,7 @@ func step(target: PackedVector3Array, dt: float) -> PackedVector3Array:
     var accel = (wind+Vector3.DOWN*9.81)*dt*dt
     if ClassDB.class_exists("AtelierKernel"):
         var n=target.size()
-        var buf=PackedInt32Array([n,-3,edges.size(),trim,0,0,0,0]).to_byte_array()
+        var buf=PackedInt32Array([n,-3,edges.size(),trim,int(skirt),0,0,0]).to_byte_array()
         for arr in [target,last,prior,x,offset,velocity,free,edges,PackedVector3Array([accel])]:
             buf.append_array(arr.to_byte_array())
         var data=ClassDB.class_call_static("AtelierKernel","compute",buf)
@@ -57,7 +59,7 @@ func step(target: PackedVector3Array, dt: float) -> PackedVector3Array:
         return data.slice(end-12*n,end).to_vector3_array()
     for i in trim:
         var inertia = (last[i]*2.-prior[i]-target[i]).limit_length(.04)
-        velocity[i] = .71*velocity[i]-.33*offset[i]+free[i]*(.055*accel+.19*inertia)
+        velocity[i] = .71*velocity[i]-.33*offset[i]+free[i]*((.36 if skirt else .055)*accel+.19*inertia)
         x[i] += offset[i]+velocity[i]
     for pass_id in 2:
         for j in range(0,edges.size(),2):
@@ -68,7 +70,7 @@ func step(target: PackedVector3Array, dt: float) -> PackedVector3Array:
             x[a] += corr*free[a]
             x[b] -= corr*free[b]
     for i in trim:
-        var d = (x[i]-target[i]).limit_length(.014*free[i])
+        var d = (x[i]-target[i]).limit_length((.04 if skirt else .014)*free[i])
         velocity[i] = d-offset[i]
         offset[i] = d
         x[i] = target[i]+d

@@ -2,11 +2,12 @@
 """Bake evaluated surfaces into independent engine meshes with optional morph clips."""
 from pathlib import Path
 import bpy
+from . import live, closures
 from .game_fit import topology,audit_selection
 from .game_bake import STITCH_OT_clearance
 
 
-def bake(ctx,roots,fmt,folder,animate,stride):
+def bake(ctx,roots,fmt,folder,animate,stride,physics=False):
     sc=ctx.scene
     selected=list(ctx.selected_objects)
     active=ctx.object
@@ -30,6 +31,18 @@ def bake(ctx,roots,fmt,folder,animate,stride):
     while path.exists() or path.with_suffix('.mtl').exists():
         i+=1
         path=dest/(stem+f'_{i:03d}.'+fmt.lower())
+    garments=[o for o in sources if closures.cloth(o)] if physics else []
+    if physics and not garments:
+        raise ValueError("Include a visible mesh with Cloth or turn off runtime cloth")
+    sidecars=[]
+    for j,obj in enumerate(garments):
+        name=path.stem if len(garments)==1 else f'{path.stem}_{j+1:02d}'
+        file=dest/(name+'.stc')
+        i=0
+        while file.exists() or file.with_suffix('.skin.json').exists():
+            i+=1
+            file=dest/(name+f'_{i:03d}.stc')
+        sidecars.append((obj,file))
     frames=[frame]
     if animate:
         frames=list(range(sc.frame_start,sc.frame_end,stride))+[sc.frame_end]
@@ -110,6 +123,8 @@ def bake(ctx,roots,fmt,folder,animate,stride):
             result=bpy.ops.wm.obj_export(filepath=str(path),export_selected_objects=True,export_triangulated_mesh=True)
         if 'FINISHED' not in result or not path.is_file():
             raise ValueError("Blender export failed")
+        for obj,file in sidecars:
+            live.write(obj,file)
         return path
     finally:
         for ob in copies.values():
@@ -141,7 +156,7 @@ class STITCH_OT_game_export(bpy.types.Operator):
             return {'CANCELLED'}
         try:
             for group in ([[o] for o in roots] if s.engine_separate else [roots]):
-                path=bake(ctx,group,s.engine_format,s.folder,s.engine_clip and s.engine_format!='OBJ',s.engine_step)
+                path=bake(ctx,group,s.engine_format,s.folder,s.engine_clip and not s.engine_physics and s.engine_format!='OBJ',s.engine_step,s.engine_physics)
                 self.report({'INFO'},str(path))
         except (RuntimeError,OSError,ValueError,TypeError) as exc:
             self.report({'ERROR'},str(exc))
@@ -175,7 +190,10 @@ class STITCH_PT_game_export(bpy.types.Panel):
         s=ctx.scene.stitch
         for k in ('folder','engine_format','engine_separate'):
             ui.prop(s,k)
-        if s.engine_format!='OBJ':
+        ui.prop(s,'engine_physics')
+        if s.engine_physics:
+            ui.label(text='Simulation mesh + skin JSON per cloth')
+        elif s.engine_format!='OBJ':
             ui.prop(s,'engine_clip')
             if s.engine_clip:
                 ui.prop(s,'engine_step')

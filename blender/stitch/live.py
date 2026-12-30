@@ -3,12 +3,14 @@
 import json
 from pathlib import Path
 import bpy
-from . import closures as c
+from . import closures as c, anchors
 
 
 def write(obj,path):
     mod=c.cloth(obj)
     if not mod:raise ValueError('Select a live garment')
+    rigid=anchors.metadata(obj)
+    pinned={v[0] for item in rigid for v in item["vertices"]}
     mesh=obj.data
     group=obj.vertex_groups.get(obj.get('stitch_pin_source',mod.settings.vertex_group_mass))
     mesh.calc_loop_triangles()
@@ -37,6 +39,7 @@ def write(obj,path):
     groups={g.index:g.name for g in obj.vertex_groups if arm and g.name in arm.data.bones}
     for v in mesh.vertices:
         w=next((g.weight for g in v.groups if group and g.group==group.index),0)
+        if v.index in pinned:w=1.
         x,y,z=v.co
         rows.append(f'{x:.7f} {z:.7f} {-y:.7f} {w:.5f}')
         skin.append([[groups[g.group],round(g.weight,6)] for g in v.groups if g.group in groups])
@@ -44,7 +47,7 @@ def write(obj,path):
     for a,b in sorted(edges):rows.append(f'{a} {b} {(mesh.vertices[a].co-mesh.vertices[b].co).length:.8f}')
     for a,b in seams:rows.append(f'{a} {b} 0')
     for a,b,k in links:rows.append(f'{a} {b} {k}')
-    meta=dict(units='metres',axes='X right, Y up, Z forward',world_from_blender_local=[list(r) for r in obj.matrix_world],
+    meta=dict(garment=obj.name,rigid_blender_local=rigid,units='metres',axes='X right, Y up, Z forward',world_from_blender_local=[list(r) for r in obj.matrix_world],
               weights=skin,channels=list(obj.get('stitch_channels',[])),
               uv=[list(mesh.uv_layers.active.data[i].uv) for t in mesh.loop_triangles for i in t.loops] if mesh.uv_layers.active else [])
     path.write_text('\n'.join(rows)+'\n',encoding='ascii')

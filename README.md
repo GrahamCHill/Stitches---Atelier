@@ -15,7 +15,7 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 | **Stitches-Atelier-Blender-4.2.2.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitches — Atelier. |
 | **Stitches-Atelier-Godot-4.2.2.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
 
-The raylib and SDL client bundle is available from the **Stitches-Atelier-Native** Actions artifact or via `python build.py native`. See [native setup](tools/LIVE.md).
+The raylib and SDL client bundle is available from the **Stitches-Atelier-Native** Actions artifact or via `python build.py native`. See [native setup](tools/LIVE.md) and the [C++17 examples for raylib, SDL2 and SDL3](runtime/README.md#filled-garment-examples).
 
 ## Fitting room
 
@@ -28,6 +28,8 @@ Each row shows two outfits. Read each group from left to right for front, side a
 ![Godot fitting room showing a deep bend, turn, jump and landing on four builds](docs/media/stress-room.gif)
 
 The second sequence drives the same rigs through turns of up to 83° in either direction, a 96° knee bend, raised arms, a jump and a landing. The camera stays fixed while the characters turn. The clip shows one build per outfit. All four builds were exercised for each garment.
+
+The skirt uses the motion of both thighs to guide a squat. Gravity and inertia have more influence below the hips, with up to 40 mm of travel relative to that guide before collision correction. The contact solver tests the moving body triangles, including the legs. This remains a pose-guided simulation.
 
 ### Compare the four runtimes
 
@@ -286,6 +288,20 @@ Run `python godot/tools/audit_all.py` to repeat the [frame-by-frame intersection
 Use **F** to toggle a crosswind in the live cloth scene.
 
 </details>
+
+## Rigid attachments and export
+
+**Shoulder pads and armour** · At the first simulation frame, choose an independently animated object under **Armour and rigid attachments**. Select the cloth mesh, enter Edit Mode, select the seam vertices and use **Attach selected vertices**. Repeat with a different selection for the other shoulder. Play from the start. Each target drives its pins before Cloth, even on a skinned garment. **Detach all rigid pins** restores the original pin group. Clear any baked cache first. Use a separate Collision modifier for contact with the rest of the plate.
+
+**Game export** · Leave **Include runtime cloth** off for an evaluated mesh, optionally with a baked morph clip in GLB or FBX. Turn it on to write the current visual mesh plus an editable simulation mesh (`.stc`) and binding data (`.skin.json`) for each visible Cloth object. Bake and runtime simulation are mutually exclusive. The sidecars require a [compatible runtime](runtime/README.md). GLB, FBX and OBJ readers alone only load the visual mesh.
+
+### Cascadeur exchange
+
+1. Select the skinned garments and optional body mesh sharing one visible armature. In **Cascadeur • FBX**, use **Export selection for Cascadeur**. Enable **Include scene range** for joint motion.
+2. In Cascadeur, import the FBX with the Scene preset. Keep the bind pose, bone names, hierarchy and units consistent. See [Blender export](https://cascadeur.com/help/getting_started/import_fbxdae/import_from_blender) and [FBX import presets](https://cascadeur.com/help/getting_started/import_fbxdae).
+3. Export FBX from Cascadeur. **Import Cascadeur FBX** adds the returned rig and meshes. To reuse the original Blender cloth, activate its rig or garment and enable **Apply motion to active rig** in the file browser. The previous action is retained. Clear old simulation caches and replay from the start.
+
+The exchange carries skinned geometry and joint animation. Blender cloth, rigid constraints, control rigs and native Cascadeur projects stay in the authoring applications. Motion transfer assumes identical rest axes and checks names and parents. Re-target differing rigs separately. The automated test runs an FBX round trip in Blender.
 
 ## Live cloth in Godot, raylib, SDL2 and SDL3
 

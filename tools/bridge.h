@@ -26,11 +26,12 @@ static void call(void*,void*,const void*const*args,int64_t argc,void*ret,GDExten
         V*offset=x+n,*velocity=offset+ns;
         auto mobility=(float*)(velocity+ns);
         auto edge=(int*)(mobility+ns);
+        const bool skirt=data[4]==1;
         V accel=*(V*)(edge+nf);
         auto limit=[](V v,float length){return v*min(1.f,length/max(1e-10f,sqrtf(v.sq())));};
         for(int i=0;i<ns;i++){
             V inertia=limit(last[i]*2.f-prior[i]-target[i],.04f);
-            velocity[i]=velocity[i]*.71f-offset[i]*.33f+(accel*.055f+inertia*.19f)*mobility[i];
+            velocity[i]=velocity[i]*.71f-offset[i]*.33f+(accel*(skirt?.36f:.055f)+inertia*.19f)*mobility[i];
             x[i]=target[i]+(offset[i]+velocity[i]);
         }
         for(int pass=0;pass<2;pass++)for(int j=0;j<nf;j+=2){
@@ -42,7 +43,7 @@ static void call(void*,void*,const void*const*args,int64_t argc,void*ret,GDExten
             x[b]=x[b]-corr*mobility[b];
         }
         for(int i=0;i<ns;i++){
-            V d=limit(x[i]-target[i],.014f*mobility[i]);
+            V d=limit(x[i]-target[i],(skirt?.04f:.014f)*mobility[i]);
             velocity[i]=d-offset[i];offset[i]=d;x[i]=target[i]+d;
         }
         err->error=GDEXTENSION_CALL_OK;

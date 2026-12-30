@@ -20,6 +20,24 @@ To build with CMake run these commands from runtime with your SDKs in the CMake 
 
 The compiler can also build check.cpp by itself. Run it from runtime. With the appropriate development SDK installed, build viewer.cpp with raylib or compile with ST_SDL=2 or ST_SDL=3 and link SDL2 or SDL3. Put the selected library on the executable search path. Run the viewer with zip.stc or buttons.stc as the first argument. Move the mouse horizontally to change the closure. A second argument selects headless test mode. The SDL samples render an orthographic wireframe using SDL line drawing. Raylib draws in 3D. These are small diagnostic viewers without a full character renderer.
 
+## Filled garment examples
+
+[raylib](examples/raylib.cpp) uses a 3D camera and double-sided triangles. [SDL2 and SDL3](examples/sdl.cpp) project the indexed mesh into the window, sort triangles by depth and use SDL_RenderGeometry. This is a simple painter's algorithm. Intersecting faces need a depth-buffered renderer for correct visibility.
+
+Use the CMake instructions above with the raylib, SDL2 (2.0.18+) or SDL3 development package and its CMake config on the search path. Only targets for detected SDKs are generated. Run from this directory, adjusting the executable path for multi-configuration builds.
+
+```sh
+./build/outfit_raylib zip.stc
+./build/outfit_SDL2 buttons.stc
+./build/outfit_SDL3 zip.stc --static
+```
+
+Pass `--frames 65` for a finite hidden-window test. The [shared update loop](examples/outfit.hpp) sets pose targets, a sphere collider and closure channels before the 120 Hz solver advances. Replace the sample lift with your character transforms. The static switch draws the STC rest surface. For visual-only exports use your engine's regular mesh loader.
+
+### Rigid pins
+
+Assign matching Node3D objects to **Rigid Targets** on the Godot STC sample. Names must exactly match the Blender objects. Exported `rigid_blender_local` rows contain a target name and a list of `[vertex_index, x, y, z]` in the target object's Blender-local coordinates. For a Y-up C++ renderer, convert each offset to `{x,z,-y}`, then transform by inverse garment world × target world and write the resulting position to `cloth.pose[index]` before advancing. For exact pin priority over a conflicting closure or collider, set `cloth.p[index]` to that position again after the step. The C++ samples leave JSON loading and target lookup to your scene code.
+
 ## Unity desktop adapter
 
 Build stitch_native from native.cpp and place the library in Assets/Plugins for the target architecture. On Windows x64 use the matching Visual C++ runtime. Put the .stc files in Assets/StreamingAssets, add StitchCloth.cs to an object and assign a two-sided material. Set source before Start. Use zip and buttons in the inspector or supply a pose array of the same length as the mesh at runtime. This file-based example needs an accessible desktop path. The Unity editor was unavailable for validation.

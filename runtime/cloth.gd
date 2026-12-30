@@ -5,6 +5,9 @@ extends MeshInstance3D
 @export var demo:bool = false
 @export var avatar_rig:Skeleton3D
 @export var fasteners:Array[Node3D]=[]
+## Match each Node3D name to the exported Blender rigid target name.
+@export var rigid_targets:Array[Node3D]=[]
+var attachments:Array=[]
 var bind_points:=PackedVector3Array()
 var influences:Array=[]
 var buttons:=PackedFloat32Array()
@@ -44,9 +47,12 @@ func _ready():
     points=pose.duplicate()
     old=pose.duplicate()
     bind_points=pose.duplicate()
-    if avatar_rig:
-        var skin=JSON.parse_string(FileAccess.get_file_as_string(source.get_basename()+".skin.json"))
-        if skin and skin.weights.size()==pose.size():
+    var path=source.get_basename()+".skin.json"
+    if FileAccess.file_exists(path):
+        var skin=JSON.parse_string(FileAccess.get_file_as_string(path))
+        if skin:
+            bind_rigid(skin.get("rigid_blender_local",[]))
+        if avatar_rig and skin and skin.weights.size()==pose.size():
             for row in skin.weights:
                 var weights=[]
                 for pair in row:
@@ -56,7 +62,25 @@ func _ready():
     mesh=ArrayMesh.new()
     draw_mesh()
 
+func bind_rigid(rows):
+    attachments.clear()
+    for row in rows:
+        var found=false
+        for node in rigid_targets:
+            if not node or String(node.name)!=row.target:continue
+            for v in row.vertices:
+                var i=int(v[0])
+                if i<0 or i>=points.size():continue
+                attachments.append([node,i,Vector3(v[1],v[3],-v[2])])
+                pins[i]=1.
+            found=true
+            break
+        if not found:push_warning("Assign rigid target "+row.target)
+
 func advance(dt:float):
+    for item in attachments:
+        if is_instance_valid(item[0]):
+            pose[item[1]]=to_local(item[0].to_global(item[2]))
     for i in points.size():
         var p=points[i]
         points[i]+=(p-old[i])*.925+Vector3.DOWN*9.81*dt*dt
@@ -85,6 +109,9 @@ func advance(dt:float):
             for i in points.size():
                 var delta=points[i]-center
                 if delta.length()<s.w:points[i]=center+delta.normalized()*s.w
+
+    for item in attachments:
+        points[item[1]]=pose[item[1]]
 
 func draw_mesh():
     var data=[]

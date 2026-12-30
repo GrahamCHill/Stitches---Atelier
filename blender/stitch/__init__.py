@@ -6,7 +6,7 @@ from mathutils import Vector
 
 
 from .patterns import extend, SLEEVES
-from . import tools, accessories, atelier, trim, closures, motion, game_export, autofit, live, details, drape_finish, shell
+from . import tools, accessories, atelier, trim, closures, motion, game_export, anchors, cascadeur, autofit, live, details, drape_finish, shell
 
 CUTS = [
     ("TOP", "Tank top", ""), ("CROP", "V-neck crop", ""),
@@ -39,6 +39,8 @@ class StitchSettings(bpy.types.PropertyGroup):
     fit_passes: IntProperty(name="Clearance refinements",default=1,min=0,max=2,
         description="Split each simulated face into four and correct penetration on each pass. Choose before attaching trim")
     engine_format: EnumProperty(name="Format",items=[('GLB','glTF binary (.glb)',''),('FBX','FBX',''),('OBJ','Wavefront OBJ','')])
+    rigid_target: PointerProperty(name="Rigid target", type=bpy.types.Object)
+    engine_physics: bpy.props.BoolProperty(name="Include runtime cloth (.stc)", default=False)
     engine_clip: bpy.props.BoolProperty(name="Bake morph animation",default=False)
     engine_step: IntProperty(name="Sample every N frames",default=1,min=1,max=120)
     engine_separate: bpy.props.BoolProperty(name="Separate file per garment",default=True)
@@ -468,7 +470,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
 
 
 from . import wardrobe, footwear, board, studio, stamps
-classes = (stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + footwear.classes + wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+classes = (stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

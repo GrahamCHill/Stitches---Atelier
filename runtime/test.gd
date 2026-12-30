@@ -28,6 +28,17 @@ func check():
             if not is_finite(gap) or (gap<.001)!=(t==1.) or c.mesh.get_surface_count()!=1:
                 quit(1)
                 return
+        var pad=Node3D.new()
+        root.add_child(pad)
+        c.rigid_targets.append(pad)
+        c.bind_rigid([{"target":String(pad.name),"vertices":[[0,.02,.03,.04]]}])
+        pad.position=Vector3(.1,.2,.3)
+        pad.rotation.z=.25
+        c.advance(1./60)
+        if c.points[0].distance_to(pad.to_global(Vector3(.02,.04,-.03)))>.00001:
+            quit(3)
+            return
+        pad.free()
         c.free()
         bones.free()
         pull.free()

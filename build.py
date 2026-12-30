@@ -55,6 +55,9 @@ with tempfile.TemporaryDirectory() as tmp:
             package.extractall(work / "blender/stitch")
         tests = work / "blender/tests"
         tests.mkdir()
+        exchange = shutil.copy(repo / "blender/tests/test_exchange.py", tests)
+        run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", exchange,
+            marker="Rigid attachments and garment exchange passed")
         studio = shutil.copy(repo / "blender/tests/test_studio.py", tests)
         run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", studio,
             marker="Live pattern solver passed")
@@ -132,6 +135,11 @@ with tempfile.TemporaryDirectory() as tmp:
             z.write(repo / "LICENSE", "LICENSE")
             include_kernel(z, "godot/live/")
             z.write(repo / "tools/LIVE.md", "README.md")
+            for folder in (repo / "runtime", repo / "runtime/examples"):
+                for src in sorted(folder.iterdir()):
+                    if src.is_file() and (src.suffix in {".cpp", ".hpp", ".stc", ".gd", ".tscn", ".godot", ".cs", ".h"} or
+                                          src.name in {"CMakeLists.txt", "README.md", "buttons.skin.json", "zip.skin.json"}):
+                        z.write(src, src.relative_to(repo))
             for name in ("live_gallery.py", "native_gallery.py", "live_cloth.py",
                          "kernel.py", "bound_trim.py", "game_trim.py", "cloth_contacts.py", "requirements-live.txt"):
                 src = repo / "tools" / name

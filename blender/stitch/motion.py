@@ -37,7 +37,10 @@ def setup(ctx,obj,zipper):
         raise ValueError("Motion requires relative shape keys")
     if not mod.settings.vertex_group_mass:
         raise ValueError("Assign a Cloth pin group before rigging the opening")
-    previous=obj.vertex_groups.get(mod.settings.vertex_group_mass)
+    # Build fastener weights separately so removing a shoulder attachment
+    # never discards the animated opening, regardless of setup order.
+    rigid=obj.vertex_groups.get(obj.get('atelier_pin_group',''))
+    previous=obj.vertex_groups.get(obj.get('atelier_previous_pins',mod.settings.vertex_group_mass))
     if not previous:
         raise ValueError("Pin group missing")
     old=c.existing(obj,c.BUTTON)
@@ -94,7 +97,8 @@ def setup(ctx,obj,zipper):
             if g.group==previous.index:
                 pins.add([v.index],g.weight,'REPLACE')
                 break
-    mod.settings.vertex_group_mass=pins.name
+    if not rigid:
+        mod.settings.vertex_group_mass=pins.name
     if not obj.data.shape_keys:
         obj.shape_key_add(name='Basis')
     basis=obj.data.shape_keys.reference_key
@@ -139,6 +143,15 @@ def setup(ctx,obj,zipper):
                     pins.add([j],.85 if zipper else 1.,'REPLACE')
                     key.data[j].co+=delta*(.8 if zipper else 1.)
         driven(key,obj,name,start,end)
+    if rigid:
+        weights=[(v.index,g.weight) for v in obj.data.vertices for g in v.groups if g.group==pins.index]
+        for i,w in weights:
+            rigid.add([i],w,'REPLACE')
+        from .anchors import bindings
+        for _,key in bindings(obj):
+            ids=[i for i,flag in enumerate(obj.data.attributes[key].data) if flag.value]
+            if ids:rigid.add(ids,1.,'REPLACE')
+        obj['atelier_previous_pins']=pins.name
     obj['stitch_motion']='ZIP' if zipper else 'BUTTON'
     obj['stitch_pin_source']=previous.name
     obj['stitch_channels']=list(dict.fromkeys(t[1] for t in controls))

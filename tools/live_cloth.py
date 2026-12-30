@@ -103,7 +103,7 @@ class Actor:
         u,v,_=(x/self.h).T
         f=1-smooth(.52,.78,v)
         if cut==2:f=.13*(1-smooth(.26,.43,v))
-        if cut==3:f=1-smooth(.31,.57,v)
+        if cut==3:f=1-smooth(.31,.455,v)
         if cut==1:f*=smooth(.01,.064,abs(u))
         f[trim:]=0.
         self.free=f.astype("f")
@@ -186,7 +186,14 @@ class Actor:
         d=smooth(0,.048,(root[1]-p[:,1])/self.h+.045)
         front=smooth(-.045,.045,(p[:,2]-root[2])/self.h)
         swing=np.minimum(np.minimum(a,b),0)*(1-front)+np.maximum(np.maximum(a,b),0)*front
-        x[ids]+=np.column_stack((np.zeros(len(p)),.23*abs(swing),1.32*swing))*d[:,None]@pelvis[:3,:3].T
+        # Bilateral flexion carries the hem with the thighs. A split stride
+        # still needs separate clearance on the front and back panels.
+        bend=smooth(.12,.54,min(local[0,1,2],local[1,1,2]))
+        carry=np.maximum(0,np.minimum(a,b))*bend
+        drop=smooth(.015,.21,(root[1]-p[:,1])/self.h)
+        forward=1.32*swing+carry*(.43*drop*(1-front)-.24*front)
+        lift=.23*abs(swing)+carry*(.16*front+.035*drop)
+        x[ids]+=np.column_stack((np.zeros(len(p)),lift,forward))*d[:,None]@pelvis[:3,:3].T
 
     def fit(self,x,body):
         ids,anchors,weights=self.meta['waist']
@@ -239,7 +246,8 @@ class Actor:
             target[:,1]-=floor
         if self.previous is None:self.previous=self.prior=target
         inertia=limit(2*self.previous-self.prior-target,.04)
-        self.velocity=.71*self.velocity-.33*self.offset+self.free[:,None]*(.055*(self.wind+[0,-9.81,0])*dt*dt+.19*inertia)
+        gravity,travel=(.36,.04) if cut==3 else (.055,.014)
+        self.velocity=.71*self.velocity-.33*self.offset+self.free[:,None]*(gravity*(self.wind+[0,-9.81,0])*dt*dt+.19*inertia)
         x=(target+self.offset+self.velocity).astype('f')
         a,b=self.a,self.b
         if lib:
@@ -251,7 +259,7 @@ class Actor:
                 correction=d*(.22*(1-length/np.maximum(1e-6,np.linalg.norm(d,axis=1))))[:,None]
                 np.add.at(x,a,correction*self.free[a,None])
                 np.add.at(x,b,-correction*self.free[b,None])
-        x=target+limit(x-target,.014*self.free)
+        x=target+limit(x-target,travel*self.free)
         if cut==3:
             if demo:self.fit(x,body)
             else:
@@ -262,7 +270,7 @@ class Actor:
         centers=[self.pouch(x,j,dt) for j in range(2)] if cut==2 else []
         before=x.copy()
         self.contacts.project(x,body,self.meshes[0][1])
-        delta=limit(x-target,.014*self.free)
+        delta=limit(x-target,travel*self.free)
         self.velocity=delta-self.offset
         self.velocity[np.any(before!=x,axis=1)]=0
         self.offset=delta

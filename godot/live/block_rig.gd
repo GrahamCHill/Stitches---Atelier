@@ -150,6 +150,7 @@ func skin(track: Dictionary) -> PackedVector3Array:
         var inv = pose[0].affine_inverse()
         var a = inv*pose[3]
         var b = inv*pose[8]
+        var bend=smoothstep(.12,.54,minf(a.basis.z.y,b.basis.z.y))
         for i in track.skirt:
             var p = points[i]
             var center = Vector3(0,p.y-.013*height,joints[0].z)
@@ -158,5 +159,9 @@ func skin(track: Dictionary) -> PackedVector3Array:
             var d = smoothstep(.0,.048,(joints[0].y-p.y)/height+.045)
             var front = smoothstep(-.045,.045,(p.z-joints[0].z)/height)
             var swing = lerpf(minf(0,minf(l,r)),maxf(0,maxf(l,r)),front)
-            out[i] += pose[0].basis*Vector3(0,.23*absf(swing),swing*1.32)*d
+            var carry=maxf(0,minf(l,r))*bend
+            var drop=smoothstep(.015,.21,(joints[0].y-p.y)/height)
+            var forward=swing*1.32+carry*(.43*drop*(1.-front)-.24*front)
+            var lift=.23*absf(swing)+carry*(.16*front+.035*drop)
+            out[i] += pose[0].basis*Vector3(0,lift,forward)*d
     return out
