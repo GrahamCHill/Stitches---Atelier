@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Pattern geometry and interactive position-based cloth preview."""
+import math
+import numpy as np
+from mathutils import Vector
+from mathutils.kdtree import KDTree
+from .freeform import cloth_grid
+from .contact import check_folds, separate
+
+
+def curve(piece, i):
+    pts = piece["points"]
+    a, b = Vector(pts[i]), Vector(pts[(i+1)%len(pts)])
+    c = piece["handles"].get(str(i))
+    if c is None:
+        return [a,b]
+    c = Vector(c)
+    return [a.lerp(c,k/10).lerp(c.lerp(b,k/10),k/10) for k in range(11)]
+
+
+def build(data, step, panel_ids=None):
+    points, faces, uv, runs, folds, stiffness = [], [], [], {}, [], []
+    for slot,p in enumerate(data["pieces"]):
+        check_folds(p["lines"])
+        paths = [curve(p,i) for i in range(len(p["points"]))]
+        poly = [v for path in paths for v in path[:-1]]
+        coords,tris,low,span = cloth_grid(poly,step)
+        base = len(points)
+        if panel_ids is not None:
+            panel_ids.extend([slot]*len(coords))
+        side = 1 if slot%2 else -1
+        side_plane = p.get("side_plane",False)
+        dx,dz = p.get("offset",(0,0))
+        for v in coords:
+            u,h = v.x+dx,v.y+dz
+            points.append((side*p["depth"],u,h) if side_plane else (u,side*p["depth"],h))
+        rows = (len(data["pieces"])+1)//2
+        uv.extend((((v.x-low.x)*.94/span+slot%2)/2,
+                   ((v.y-low.y)*.94/span+slot//2)/rows) for v in coords)
+        faces.extend(tuple(base+i for i in (f[::-1] if (side>0)!=side_plane else f)) for f in tris)
+        angle = math.radians(p["angle"])
+        axis = Vector((math.sin(angle),math.cos(angle)))
+        edges = {tuple(sorted((a,b))) for f in tris for a,b in zip(f,f[1:]+f[:1])}
+        for a,b in sorted(edges):
+            w = (coords[a]-coords[b]).normalized().dot(axis)**2
+            stiffness.append((base+a,base+b,w*p["warp"]+(1-w)*p["weft"]))
+        tree = KDTree(len(coords))
+        for j,v in enumerate(coords):
+            tree.insert((v.x,v.y,0),j)
+        tree.balance()
+        def nearest(v):
+            return base+tree.find((v.x,v.y,0))[1]
+        for i,path in enumerate(paths):
+            run = []
+            for a,b in zip(path,path[1:]):
+                n = max(1,round((a-b).length/step))
+                run.extend(nearest(a.lerp(b,k/n)) for k in range(n))
+            runs[slot,i] = run+[nearest(path[-1])]
+        for kind,start,end,width in p["lines"]:
+            a,b = Vector(start),Vector(end)
+            d = b-a
+            normal = Vector((-d.y,d.x)).normalized()
+            count = max(1,round(d.length/step))
+            for j in range(count+1):
+                t = j/count
+                center = a.lerp(b,t)
+                offset = normal*width*(1-t if kind=='Dart' else 1)
+                if kind=='Line':
+                    if j:
+                        folds.append((nearest(a.lerp(b,(j-1)/count)),nearest(center),.92))
+                else:
+                    l,r = nearest(center-offset),nearest(center+offset)
+                    if l!=r:
+                        folds.append((l,r,0.))
+    links = set()
+    for left,right,flip in data["seams"]:
+        a,b = runs[tuple(left)],runs[tuple(right)]
+        if flip:
+            b = b[::-1]
+        n = max(len(a),len(b))-1
+        for k in range(n+1):
+            i,j = a[round(k*(len(a)-1)/n)],b[round(k*(len(b)-1)/n)]
+            if i!=j:
+                links.add(tuple(sorted((i,j))))
+    return points,faces,uv,stiffness,folds,sorted(links)
+
+
+class Cloth:
+    def __init__(self, geom, collider, origin):
+        points,_,_,fabric,folds,links = geom
+        self.x = np.asarray(points,dtype=float)
+        self.old = self.x.copy()
+        self.origin = Vector(origin)
+        self.collider = collider
+        self.groups = []
+        self.links = links
+        self.weld = None
+        self.faces = geom[1]
+        self.exclude = [{i} for i in range(len(points))]
+        for i,j in links+[(a,b) for a,b,_ in fabric+folds]:
+            self.exclude[i].add(j)
+            self.exclude[j].add(i)
+        self.pin = np.zeros(len(points))
+        self.clearance = np.zeros(len(points))
+        self.relief = np.zeros(len(points))
+        self.targets = self.x.copy()
+        self.binding = None
+        self.contact = True
+        # Opposite vertices across interior edges limit hinge collapse.
+        opposite = {}
+        bend = []
+        for face in self.faces:
+            a,b,c = face
+            for i,j,k in ((a,b,c),(b,c,a),(c,a,b)):
+                edge = (min(i,j),max(i,j))
+                if edge in opposite:
+                    bend.append((opposite[edge],k,.18,1.))
+                else:
+                    opposite[edge] = k
+        for rows in ([(i,j,k,1.) for i,j,k in fabric],bend,
+                     [(i,j,.8,r) for i,j,r in folds]+[(i,j,.95,0.) for i,j in links]):
+            if not rows:
+                continue
+            a,b,k,r = map(np.array,zip(*rows))
+            rest = np.linalg.norm(self.x[a]-self.x[b],axis=1)*r
+            degree = np.bincount(np.r_[a,b],minlength=len(points))
+            self.groups.append((a,b,k,rest,np.maximum(2,degree)[:,None]))
+
+    def arrange(self,data,panel_ids):
+        """Start each flat sheet outside the avatar along its own depth axis."""
+        if not self.collider:
+            return
+        for i,v in enumerate(self.x):
+            p = data["pieces"][panel_ids[i]]
+            axis = 0 if p.get("side_plane") else 1
+            direction = Vector((0.,0.,0.))
+            direction[axis] = 1 if v[axis]>0 else -1
+            start = Vector(v)+self.origin
+            start[axis] = self.origin[axis]+direction[axis]*2
+            hit,_,_,_ = self.collider.tree.ray_cast(start,-direction,4.)
+            if hit is not None:
+                v[axis] = direction[axis]*max(abs(v[axis]),direction[axis]*(hit[axis]-self.origin[axis])+.025)
+        self.old = self.x.copy()
+        self.targets = self.x.copy()
+
+    def follow(self,body):
+        if self.collider and self.collider.faces == body.faces and len(self.collider.points)==len(body.points):
+            if self.binding is None:
+                self.binding = self.collider.bind(self.x,self.origin)
+            a,old = self.collider.frames(self.binding)
+            b,new = body.frames(self.binding)
+            rotation = old.transpose(0,2,1) @ new
+            def carry(p):
+                return np.einsum('ni,nij->nj',p+np.asarray(self.origin)-a,rotation)+b-np.asarray(self.origin)
+            delta = carry(self.x)-self.x
+            self.x += delta
+            self.old += delta
+            self.targets = carry(self.targets)
+        else:
+            self.binding = None
+        self.collider = body
+
+    def advance(self, grab=None):
+        x = self.x
+        velocity = np.clip((x-self.old)*.92,-.012,.012)
+        self.old = x.copy()
+        x += velocity
+        x[:,2] -= .00065
+        for iteration in range(12):
+            for a,b,k,rest,degree in self.groups:
+                d = x[b]-x[a]
+                length = np.maximum(np.linalg.norm(d,axis=1),1e-9)
+                delta = d*(k*np.clip(length-rest,-.012,.012)/length)[:,None]
+                correction = np.zeros_like(x)
+                np.add.at(correction,a,delta)
+                np.add.at(correction,b,-delta)
+                x += correction/degree
+            if grab:
+                i,target = grab
+                x[i] += np.clip(np.asarray(target)-x[i],-.025,.025)
+            if self.contact and iteration==11:
+                separate(x,self.faces,self.exclude)
+            x += (self.targets-x)*self.pin[:,None]
+            if self.weld:
+                self.weld.project(x)
+            if self.collider and iteration in (5,11):
+                for i,v in enumerate(x):
+                    q = Vector(v)+self.origin
+                    hit,n,_,dist = self.collider.find_nearest(q,.045)
+                    if hit is not None:
+                        margin = .015+self.clearance[i]+self.relief[i]
+                        if (q-hit).dot(n)<margin:
+                            x[i] = hit+n*margin-self.origin
+        if self.collider and hasattr(self.collider,"resolve_faces"):
+            if self.weld:
+                surface = self.weld.reduce(x)
+                self.collider.resolve_faces(surface,self.weld.faces,self.origin)
+                x[:] = surface[self.weld.index]
+            else:
+                self.collider.resolve_faces(x,self.faces,self.origin)
+        return x
+

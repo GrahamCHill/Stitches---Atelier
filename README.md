@@ -4,7 +4,7 @@
 
 Design clothing in Blender from a flat pattern or fit a preset to a character. Sew panels, add pockets and working closures, then simulate the fabric and prepare a game mesh. The separate Godot project demonstrates cloth in motion.
 
-[Install](#downloads) · [Fit a jacket](#fit-a-jacket) · [Draft a dress](#draft-a-dress) · [Blender reference](docs/blender-guide.md) · [Godot](#godot-live-cloth) · [Build](#local-build)
+[Install](#downloads) · [Live pattern studio](#live-pattern-studio) · [Fit a jacket](#fit-a-jacket) · [Draft a dress](#draft-a-dress) · [Blender reference](docs/blender-guide.md) · [Godot](#godot-live-cloth) · [Build](#local-build)
 
 ## Downloads
 
@@ -18,6 +18,49 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 ## Blender gallery
 
 Open the 3D Viewport, press **N** and select **Stitches — Atelier**. Each recording shows the Blender 5.1 interface. Click a GIF to open it at full size.
+
+### Live pattern studio
+
+[![Draw and sew a four-piece hoodie, paint the shoulders and hood, and run the live simulation on a walking character](docs/media/blender-hoodie.gif)](docs/media/blender-hoodie.gif)
+
+The hoodie recording uses Blender 5.1 with scripted editor input, 27 mm particle spacing and a rigged mannequin. The front and back include the sleeves. Two additional panels form the hood. The recording is time-compressed. The following V-neck example shows the simpler two-piece workflow.
+
+[Frame checks for the recorded hoodie walk](docs/hoodie-walk-checks.csv) cover Blender frames 2–43, including the transition into the walk. No body triangle crossings or intersections between unrelated panels were detected. Triangles connected by sewing springs still overlapped. The nearest-face normal test also flagged one vertex on six frames. These checks sample the displayed steps and cannot rule out contact between them.
+
+[![Draft a mirrored V-neck top on a character, shape the armholes, compare darts and pleats, sew the shoulders and sides, then drag the simulated hem](docs/media/blender-pattern-studio.gif)](docs/media/blender-pattern-studio.gif)
+
+In Object Mode, set **Avatar** to an upright, front-facing mesh and choose **Open live pattern studio**. Use a character facing negative Y in a metre-scale scene. The recording uses 24 mm spacing. The left canvas and right viewport share one Blender area. Changes to the cut rebuild the 3D arrangement and restart the preview.
+
+1. Choose **Draw** and press **M** for mirror mode. Start on the front centreline at the hem, trace one side up to the shoulder and finish on the centreline at the neck. Press **Enter**. Repeat on the back. **Backspace** removes the last point.
+2. Drag corners with **Move** or drag an edge with **Curve** to set its quadratic Bézier control point. Mirror mode edits matching opposite corners and edges.
+3. Click two points inside a piece with **Line**, **Dart** or **Pleat**. A line adds tension along the stroke. A dart tapers from the first click to the second. A pleat brings two parallel rows together. Use **[** and **]** to set intake before drawing. **U** or **Ctrl Z** undoes a design edit.
+4. On the active piece, **G** rotates the grain arrow, **W** and **E** adjust warp and weft stiffness, and **D** changes the distance from the centre plane. Hold **Shift** to decrease values.
+5. Use **Sew** to click an edge and hover over its partner. Check the guide lines, press **F** to flip if needed, then click to pair. Hover and press **X** to unpick. Sew both shoulders and all side segments.
+6. Press **Space** to run or pause. Choose **Grab** and drag on the 3D fabric. **R** resets the drape. **Esc** leaves the current mesh in the scene. Select it and reopen the studio to revise the saved design from its flat arrangement.
+
+#### Additional pieces, collision and brushes
+
+- Choose **Draw** again to add a piece. Each pair occupies a new row. **+ / −** changes the pattern scale on screen. Draft within the numbered cell. There is no fixed panel count. Screen space and simulation cost limit practical counts.
+- Pieces alternate between the two sides of the avatar. After closing a piece, press **V** to switch between front/back and side placement. Use the **arrow keys** to move it in its plane by 1 cm or **Shift** with an arrow for 10 cm. **D** and **Shift D** change depth. Use **Move** and click a corner to select an existing piece.
+- For the hood, draw the two side profiles, turn each with **V**, then raise them beside the head. Pair the crown and back edges first. Join the lower edges to the neck. Leave the face opening unsewn.
+- Allow the panels to settle with **Space** before playing motion. **P** paints pins that follow the animated surface. **C** adds local collision clearance. **B** raises shallow relief. Drag on the 3D fabric, hold **Shift** to erase and use **[ ]** for radius. Paint after finalizing the cut. Changing the panel layout clears brush data.
+- **A** advances the Blender timeline along with cloth simulation. Press it again to hold the pose while the cloth settles. **Space** pauses the simulation. **Period** steps the solver. Start on the character's rest pose. Reopen saved patterns at the original starting pose.
+- Self-contact uses vertex-to-triangle proximity. Avatar collision uses evaluated geometry and face intersection checks. Keep the avatar topology stable for motion tracking. The preview can still miss fast crossings, tightly folded layers and narrow features. The brushes affect the live solver and do not generate animation keys or engine constraints.
+
+The preview mesh retains separate panel boundaries and loose sewing edges. Inspect and finish seams before export. Use the multi-panel board below for additional pieces.
+
+### Design from flat patterns
+
+Start with **Freeform patterns** in the Stitches — Atelier sidebar. For a first test, draw a front and back with separate edges for the shoulders, neckline, armholes and side seams.
+
+1. In front view, choose **Draw outline**, click the corners and press **Enter**. Set **Spacing** and choose **Fill outline**. Repeat for the back. Each piece needs its own outline.
+2. Move the filled panels in front of and behind the avatar. Select both and choose **Assemble selected panels**.
+3. Click **Open flat pattern board**. The original cutting lines appear to the right of the assembled mesh in the same viewport. Zoom out to see both.
+4. Select one shoulder edge and Shift-select its partner. Click **Sew**. Blender reports both lengths and marks the stitched edges red with seam overlays enabled. Repeat for the other shoulder and side seams. Leave the neck, armholes and hem open.
+5. For a curved section, select two continuous runs of edges. Use **Sew flipped** to reverse the pairing or **Unpick** to remove the links between the selected runs. Unequal lengths can gather the longer side.
+6. Move outline points in front view and click **Update 3D**. This rewinds the scene and keeps the sewing links. Choose **Return to garment** and play from frame 1 to see the new drape.
+
+The board uses Blender mesh editing. Keep the original vertex count and connectivity when revising a piece. Recut it for new corners or a different mesh density. Free any cloth bake before editing. The board currently works with assembled custom panels. The preset workflow below is separate.
 
 ### Fit a jacket
 

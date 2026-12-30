@@ -347,6 +347,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
     def draw(self, context):
         ui = self.layout
         if context.mode == 'EDIT_MESH':
+            if context.object.get('board_target'):
+                board.draw(ui)
             tools.draw(ui, context.scene.stitch, True)
             return
         ui.enabled = context.mode == 'OBJECT'
@@ -358,7 +360,10 @@ class STITCH_PT_sidebar(bpy.types.Panel):
             ui.operator('stitch.check_surface')
             ui.operator('stitch.restore_source')
             return
+        ui.operator('stitch.studio',icon='MOD_CLOTH')
         tools.pattern_ui(ui,s)
+        if obj and obj.get('panels'):
+            ui.operator('stitch.board', text='Open flat pattern board').action = 'OPEN'
         ui.label(text="Preset blocks")
         ui.label(text="Place cursor at waist center")
         ui.prop(s, "style")
@@ -425,8 +430,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-from . import wardrobe, footwear
-classes = footwear.classes + wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+from . import wardrobe, footwear, board, studio
+classes = (studio.STITCH_OT_studio, board.STITCH_OT_board,) + footwear.classes + wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

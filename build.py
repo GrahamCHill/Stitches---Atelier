@@ -46,6 +46,12 @@ with tempfile.TemporaryDirectory() as tmp:
             package.extractall(work / "blender/stitch")
         tests = work / "blender/tests"
         tests.mkdir()
+        studio = shutil.copy(repo / "blender/tests/test_studio.py", tests)
+        run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", studio,
+            marker="Live pattern solver passed")
+        board = shutil.copy(repo / "blender/tests/test_board.py", tests)
+        run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", board,
+            marker="Pattern board passed")
         seating = shutil.copy(repo / "blender/tests/test_button_seating.py", tests)
         run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", seating,
             marker="Button seating and edge registration passed")
