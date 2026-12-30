@@ -20,5 +20,17 @@ func _init():
         push_error("Forced contact regression failed")
         quit(1)
         return
+    if contacts.accelerated():
+        var high = PackedVector3Array([Vector3(.01,.01,.03)])
+        contacts.previous = high.duplicate()
+        contacts.last_body = plane.duplicate()
+        high[0].z = -.03
+        var prior = contacts.swept_contacts
+        contacts.project(high,plane,tri,empty,solver)
+        if contacts.swept_contacts!=prior+1 or not is_equal_approx(high[0].z,.0025):
+            push_error("Tunnelling regression failed")
+            quit(1)
+            return
+        print("Swept contact passed")
     print("Forced contact tests passed")
     quit()

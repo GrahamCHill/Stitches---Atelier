@@ -32,6 +32,7 @@ func load_actor(index):
         var points = read_array(stream).to_vector3_array()
         actor.tracks.append({"faces":faces,"points":points,"count":points.size(),"colors":[]})
         var track = actor.tracks[i]
+        track.contact_native = preload("res://fabric_contact.gd").accelerated()
         actor.driver.prepare(track,i==4)
         if i==0:
             track.reverse = faces.duplicate()
@@ -92,16 +93,19 @@ func surface(track: Dictionary,x: PackedVector3Array,index: int,body: bool):
     var normals = PackedVector3Array()
     normals.resize(x.size())
     var f: PackedInt32Array = track.faces
-    for i in range(0,f.size(),3):
-        var a: int = f[i]
-        var b: int = f[i+1]
-        var c: int = f[i+2]
-        var n: Vector3 = (x[b]-x[a]).cross(x[c]-x[a])
-        normals[a] += n
-        normals[b] += n
-        normals[c] += n
-    for i in normals.size():
-        normals[i] = normals[i].normalized()
+    if track.contact_native:
+        normals = preload("res://fabric_contact.gd").normals(x,f)
+    else:
+        for i in range(0,f.size(),3):
+            var a: int = f[i]
+            var b: int = f[i+1]
+            var c: int = f[i+2]
+            var n: Vector3 = (x[b]-x[a]).cross(x[c]-x[a])
+            normals[a] += n
+            normals[b] += n
+            normals[c] += n
+        for i in normals.size():
+            normals[i] = normals[i].normalized()
     if track.colors.is_empty() or (body and track.get("cut",-1)!=cut):
         var colors = PackedColorArray()
         var cloth = Color(COLORS[cut])
@@ -238,7 +242,7 @@ func update_actor(index):
             if props[j].visible: props[j].position = pocket.item.position
     if frame==0: track.contact.previous.clear()
     track.contact.project(x,body,actor.tracks[0].faces,track.faces,track.solver)
-    if test:
+    if test and dump!="":
         var body_file = FileAccess.open(dump+"/body_%d_%03d.pose"%[index,frame],FileAccess.WRITE)
         body_file.store_buffer(body.to_byte_array())
         body_file.close()
@@ -294,6 +298,22 @@ func _ready():
     camera.environment = env
     for i in 4: load_actor(i)
     var args = OS.get_cmdline_user_args()
+    if "--bench" in args:
+        test = true
+        var count = 1 if "--solo" in args else 4
+        for c in 4:
+            cut = c
+            var times = []
+            for f in 97:
+                frame = f
+                var start = Time.get_ticks_usec()
+                for i in count: update_actor(i)
+                await RenderingServer.frame_post_draw
+                if f>1: times.append((Time.get_ticks_usec()-start)*.001)
+            times.sort()
+            print("Benchmark ",count," ",CUTS[c]," mean ms ",times.reduce(func(a,b):return a+b)/times.size()," p95 ",times[90])
+        get_tree().quit()
+        return
     if "--blocks-test" in args:
         test = true
         dump = args[args.find("--blocks-test")+1]

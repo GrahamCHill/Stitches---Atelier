@@ -9,6 +9,23 @@ const SELF := .0011
 const DEPTH := .005
 var rigid_start: int
 var previous := PackedVector3Array()
+var last_body := PackedVector3Array()
+var swept_contacts := 0
+
+static func accelerated():
+    if ClassDB.class_exists("AtelierKernel"): return true
+    if FileAccess.file_exists("res://atelier.gdextension"):
+        GDExtensionManager.load_extension("res://atelier.gdextension")
+    return ClassDB.class_exists("AtelierKernel")
+
+static func normals(x: PackedVector3Array, faces: PackedInt32Array) -> PackedVector3Array:
+    var buf = PackedInt32Array([x.size(),0,faces.size(),0,0,0,0,0]).to_byte_array()
+    buf.append_array(x.to_byte_array())
+    buf.resize(buf.size()+x.size()*12)
+    buf.append_array(faces.to_byte_array())
+    var output = ClassDB.class_call_static("AtelierKernel","compute",buf)
+    return output.slice(32+12*x.size(),32+24*x.size()).to_vector3_array()
+
 var body_contacts := 0
 var self_contacts := 0
 var adjacency: Array[Dictionary] = []
@@ -25,6 +42,23 @@ func _init(count: int, faces: PackedInt32Array, hardware: int = -1):
 
 func project(x: PackedVector3Array, body: PackedVector3Array, skin: PackedInt32Array,
         cloth: PackedInt32Array, solver):
+    var before := x.duplicate()
+    if accelerated():
+        var buf = PackedInt32Array([x.size(),body.size(),cloth.size(),skin.size(),mini(rigid_start,x.size()),0,0,0]).to_byte_array()
+        var valid = previous.size()==x.size() and last_body.size()==body.size()
+        for array in [x, previous if valid else x, body, last_body if valid else body, cloth, skin]:
+            buf.append_array(array.to_byte_array())
+        var result = ClassDB.class_call_static("AtelierKernel","compute",buf)
+        body_contacts += result.decode_s32(20)
+        self_contacts += result.decode_s32(24)
+        swept_contacts += result.decode_s32(28)
+        if result.decode_s32(20)+result.decode_s32(24)>0:
+            var fixed = result.slice(32,32+12*x.size()).to_vector3_array()
+            for i in x.size(): x[i] = fixed[i]
+        previous = x.duplicate()
+        last_body = body.duplicate()
+        if before!=x: feedback(solver,x,before)
+        return
     var grid := {}
     var bounds := AABB(x[0], Vector3.ZERO)
     for i in x.size():
@@ -33,15 +67,17 @@ func project(x: PackedVector3Array, body: PackedVector3Array, skin: PackedInt32A
         grid[cell].append(i)
         bounds = bounds.expand(x[i])
     bounds = bounds.grow(DEPTH)
-    var before := x.duplicate()
     contacts(x,grid,bounds,body,skin,false)
     contacts(x,grid,bounds,x,cloth,true)
+    feedback(solver,x,before)
+    previous = x.duplicate()
+
+func feedback(solver,x: PackedVector3Array,before: PackedVector3Array):
     for i in solver.trim:
         var correction := x[i]-before[i]
         if correction.length_squared()>0:
             solver.offset[i] += correction
             solver.velocity[i] = solver.velocity[i].slide(correction.normalized())
-    previous = x.duplicate()
 
 func contacts(x: PackedVector3Array, grid: Dictionary, bounds: AABB,
         surface: PackedVector3Array, faces: PackedInt32Array, same: bool):

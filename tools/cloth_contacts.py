@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Discrete point/triangle contacts. Coordinates are in metres."""
 import numpy as np
-from scipy.spatial import cKDTree
+import kernel
 
 
 def dot(a, b):
@@ -14,6 +14,9 @@ def unit(v):
 
 class Contacts:
     def __init__(self, count, faces, fabric=None):
+        self.last=None
+        self.swept=0
+        self.all_faces=faces
         self.fabric=count if fabric is None else fabric
         self.faces=faces[faces[:,0]<self.fabric]
         self.count=count
@@ -25,11 +28,19 @@ class Contacts:
             self.adjacent[i,j]=self.adjacent[j,i]=True
 
     def project(self,x,body,skin):
+        if kernel.lib:
+            stats=kernel.sweep(x,self.previous,body,self.last,skin,self.all_faces,self.fabric)
+            self.hits+=stats[:2]
+            self.swept+=stats[2]
+            self.previous=x.copy()
+            self.last=body.copy()
+            return
         self.solve(x,body,skin,False)
         self.solve(x[:self.fabric],x,self.faces,True)
         self.previous=x.copy()
 
     def solve(self,x,surface,faces,same):
+        from scipy.spatial import cKDTree
         depth=.0011 if same else .005
         margin=.0011 if same else .0025
         # A sphere about each face centroid bounds its projected contacts.
@@ -75,6 +86,7 @@ class Contacts:
 
 
 def regression():
+    if kernel.lib:kernel.regression()
     tri=np.array([[0,1,2]])
     patch=np.array([[0.,0.,0.],[1.,0.,0.],[0.,1.,0.]])*.04
     x=np.vstack((patch,[.01,.01,.0002]))

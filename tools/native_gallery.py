@@ -78,6 +78,7 @@ class Ray:
         for name in cuts:
             raw=(root/(name+'_block.dat')).read_bytes()
             image=r.LoadImageFromMemory(b'.png',raw,len(raw))
+            r.ImageDrawRectangle(r.ffi.addressof(image),0,0,12,12,(255,255,255,255))
             texture=r.LoadTextureFromImage(image)
             r.UnloadImage(image)
             r.GenTextureMipmaps(r.ffi.addressof(texture))
@@ -146,6 +147,7 @@ class SDL:
         self.tex=gl.glGenTextures(4)
         for t,cut in zip(self.tex,cuts):
             im=Image.open(root/(cut+'_block.dat')).convert('RGBA')
+            im.paste((255,255,255,255),(0,0,12,12))
             gl.glBindTexture(gl.GL_TEXTURE_2D,int(t))
             gl.glTexImage2D(gl.GL_TEXTURE_2D,0,gl.GL_RGBA,*im.size,0,gl.GL_RGBA,gl.GL_UNSIGNED_BYTE,im.tobytes())
             gl.glGenerateMipmap(gl.GL_TEXTURE_2D)

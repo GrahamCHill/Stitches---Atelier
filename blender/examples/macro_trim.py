@@ -156,17 +156,28 @@ def trim(obj,cut,metal):
             circle(p,.004,.002,metal,axis)
     else:
         # Wrapped velvet sash, hand-stitched edges and rounded brass buckle.
+        # Complete waist cross-sections. Cast from inside to avoid the sleeves.
+        def ring(z,offset):
+            origin=Vector((0,-.025,z))
+            result=[]
+            for a in np.arange(256)*math.tau/256:
+                d=Vector((math.sin(a),-math.cos(a),0))
+                hit=surface.ray_cast(origin,d)[0]
+                if hit is None:raise ValueError("Open waist section")
+                result.append(hit+offset*d)
+            return result
         for z in np.linspace(1.106,1.147,18):
-            path([sample(u,z,.003) for u in np.linspace(-.118,.118,121)],.0019,seam)
+            path(ring(z,.0045),.0019,seam,True)
         for z in (1.108,1.145):
-            stitch([sample(u,z,.0051) for u in np.linspace(-.117,.117,61)])
+            row=ring(z,.0065)
+            stitch(row+[row[0]])
         buckle=[]
         for x,z,a in ((.024,1.14,0),(-.024,1.14,math.pi/2),(-.024,1.113,math.pi),(.024,1.113,math.pi*1.5)):
             for t in np.linspace(a,a+math.pi/2,12):
-                buckle.append(sample(x+.006*math.cos(t),z+.006*math.sin(t),.009))
+                buckle.append(sample(x+.006*math.cos(t),z+.006*math.sin(t),.011))
         path(buckle,.003,metal,True)
         path([sample(.0,z,.011) for z in (1.107,1.146)],.0019,metal)
         path([sample(u,1.126,.012) for u in (0,.031)],.00135,metal)
         for u in (-.073,.075):
-            path([sample(u,z,.005) for z in np.linspace(1.102,1.152,18)],.004,seam)
+            path([sample(u,z,.011) for z in np.linspace(1.102,1.152,18)],.004,seam)
     return objects

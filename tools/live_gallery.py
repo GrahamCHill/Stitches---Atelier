@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import time
 import numpy as np
+from concurrent.futures import ThreadPoolExecutor
+import bound_trim
 import native_gallery as gfx
 from live_cloth import Actor
 from cloth_contacts import regression
@@ -13,7 +15,8 @@ from cloth_contacts import regression
 
 def draw(engine,actors,cut,tick,out=None,draw_frame=True):
     if draw_frame:engine.start()
-    for i,actor in enumerate(actors):
+    def advance(pair):
+        i,actor=pair
         if cut==1:
             actor.buttons[3:]=[not (32<=tick<60),not (23<=tick<70),not (14<=tick<80)]
         body,x,centers=actor.step(cut,tick*.05)
@@ -23,12 +26,16 @@ def draw(engine,actors,cut,tick,out=None,draw_frame=True):
             with (out/f'{gfx.cuts[cut]}_{i}_{tick:03}.bin').open('wb') as file:
                 file.write(x.astype('<f4').tobytes())
                 file.write(centers.astype('<f4').tobytes())
-        if not draw_frame:continue
-        for kind,xyz in ((0,body),(cut+1,x)):
-            for j,angle in enumerate((0,np.pi/2,np.pi)):
-                base=(-3.43+4.11*(i%2)+1.36*j,2.05*(1-i//2)+.043,0)
-                data=gfx.draw_data(actor.meshes[kind],xyz,i,cut,not kind,angle,base)
-                engine.draw(kind-1,*data)
+        if not draw_frame:return []
+        bases=[(-3.43+4.11*(i%2)+1.36*j,2.05*(1-i//2)+.043,0) for j in range(3)]
+        if len(actors)==1:bases=[(-1.36+1.36*j,1.17,0) for j in range(3)]
+        return [(cut if k==1 else -1,data) for k,batch in enumerate(actor.batches[cut])
+                for data in batch.views(body if k==0 else x,bases)]
+    for commands in pool.map(advance,enumerate(actors)):
+        for style,data in commands:engine.draw(style,*data)
+
+
+pool=ThreadPoolExecutor(max_workers=4)
 
 
 def present(engine,pipe):
@@ -61,17 +68,22 @@ def main():
     parser.add_argument('--capture',type=Path,help='Output directory for audit data and MP4')
     parser.add_argument('--outfit',choices=gfx.cuts)
     parser.add_argument('--angles',action='store_true',help='Capture three close views of body A')
+    parser.add_argument('--bench',action='store_true')
+    parser.add_argument('--solo',action='store_true')
     opts=parser.parse_args()
     if opts.angles and (not opts.capture or opts.backend=='test'):
         parser.error('--angles requires --capture and a renderer')
     gfx.W,gfx.H=1600,800
     out=opts.capture
     regression()
-    actors=[Actor(i) for i in range(4)]
+    actors=[Actor(i) for i in range(1 if opts.solo else 4)]
+    for i,actor in enumerate(actors):
+        actor.details=bound_trim.load(i)
+        actor.batches=[[bound_trim.Batch(actor,i,c,k) for k in range(3)] for c in range(4)]
     if out:out.mkdir(exist_ok=True,parents=True)
     engine=None
-    if opts.backend=='raylib':engine=gfx.Ray(bool(out))
-    elif opts.backend!='test':engine=gfx.SDL(int(opts.backend[-1]),opts.library,bool(out))
+    if opts.backend=='raylib':engine=gfx.Ray(bool(out or opts.bench))
+    elif opts.backend!='test':engine=gfx.SDL(int(opts.backend[-1]),opts.library,bool(out or opts.bench))
     try:
         while True:
             for cut,style in enumerate(gfx.cuts):
@@ -81,12 +93,12 @@ def main():
                     actor=actors[0]
                     body,x,_=actor.step(cut,0.)
                     origin=np.array([0,[1.55,1.35,.76,1.13][cut],0],dtype='f')
-                    for j,angle in enumerate((0,np.pi/2,np.pi)):
+                    views=[list(batch.views(body if k==0 else x,[(0,2.07,0)]*3,origin))
+                           for k,batch in enumerate(actor.batches[cut])]
+                    for j in range(3):
                         engine.start()
-                        for kind,xyz in ((0,body),(cut+1,x)):
-                            data=gfx.draw_data(actor.meshes[kind],(xyz-origin)*(8.8/1.12),0,cut,
-                                               not kind,angle,(0,2.07,0))
-                            engine.draw(kind-1,*data)
+                        for k,data in enumerate(views):
+                            engine.draw(cut if k==1 else -1,*data[j])
                         engine.finish(out/f'{style}_{j}.png')
                     continue
                 pipe=None
@@ -96,17 +108,21 @@ def main():
                         '-c:v','libx264','-crf','16','-pix_fmt','yuv420p',str(out/(style+'.mp4'))],stdin=subprocess.PIPE)
                 try:
                     start=time.perf_counter()
+                    times=[]
                     for tick in range(97):
+                        before=time.perf_counter()
                         draw(engine,actors,cut,tick,out,engine is not None)
                         if engine and not present(engine,pipe.stdin if pipe else None):return
-                        if not out:time.sleep(max(0,start+.05*(tick+1)-time.perf_counter()))
+                        if tick>1:times.append((time.perf_counter()-before)*1000)
+                        if not out and not opts.bench:time.sleep(max(0,start+.05*(tick+1)-time.perf_counter()))
+                    print('Benchmark',len(actors),style,'mean ms',np.mean(times),'p95',np.percentile(times,95))
                     print(opts.backend,style,'97 steps',round(time.perf_counter()-start,2),
                           'seconds, contacts',sum(a.contacts.hits for a in actors),flush=True)
                 finally:
                     if pipe:
                         pipe.stdin.close()
                         if pipe.wait():raise RuntimeError('Video encoding failed')
-            if out or not engine:break
+            if out or opts.bench or not engine:break
     finally:
         if engine:engine.close()
 
