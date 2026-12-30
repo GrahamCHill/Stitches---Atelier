@@ -80,11 +80,13 @@ static bool swept(V p,V a,V b,V q,V e,V f,float &side,int depth=0){
     }
     return swept(p,a,b,r,s,t,side,depth+1)||swept(r,s,t,q,e,f,side,depth+1);
 }
+#include "edge_contact.h"
 API int project(V*x,int count,const V*old,const V*body,int nb,const V*last,const int*skin,int ns,
                 const int*cloth,int nc,int rigid,int*stats){
     if(count<=0||nb<=0||rigid<0||rigid>count||ns%3||nc%3)return -1;
     for(int i=0;i<ns;i++)if(unsigned(skin[i])>=unsigned(nb))return -1;
     for(int i=0;i<nc;i++)if(unsigned(cloth[i])>=unsigned(count))return -1;
+    edge_pass(x,count,old,body,last,skin,ns,cloth,nc,rigid,stats);
     vector<vector<int>> neighbors(count);
     for(int k=0;k<nc;k+=3)for(int j=0;j<3;j++){
         int a=cloth[k+j],b=cloth[k+(j+1)%3];

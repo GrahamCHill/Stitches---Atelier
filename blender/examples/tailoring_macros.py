@@ -49,6 +49,25 @@ def material(name,color,metal=0,rough=.75):
  bs.inputs['Metallic'].default_value=metal
  bs.inputs['Roughness'].default_value=rough
  return m
+game="--game" in sys.argv
+if game:
+ packed=io.BytesIO(Path("godot/live/trim0.dat").read_bytes())
+ def game_trim(points,metal):
+  def array(t):
+   return np.frombuffer(packed.read(int.from_bytes(packed.read(4),"little")),t).reshape(-1,3)
+  indices,params,triangles,colors=array("i"),array("f"),array("i"),array("f")
+  a,b,c=points[indices].transpose(1,0,2)
+  n=np.cross(b-a,c-a)
+  u,v,h=params.T[:,:,None]
+  verts=a+(b-a)*u+(c-a)*v+n*h/np.maximum(1e-10,np.linalg.norm(n,axis=1,keepdims=True))
+  ob=stitch.create(ctx,"Runtime trim",verts.tolist(),triangles.tolist(),(0,0,0))
+  palette,ids=np.unique(colors,axis=0,return_inverse=True)
+  for color in palette:
+   brass=color[0]>.84 and color[1]<.68 and color[2]<.36
+   ob.data.materials.append(metal if brass else fabric("Trim",color**2.2))
+  ob.data.polygons.foreach_set("material_index",np.ascontiguousarray(ids.ravel()[triangles[:,0]],dtype="i"))
+  for face in ob.data.polygons:face.use_smooth=True
+  return [ob]
 raw=io.BytesIO(zlib.decompress(Path('godot/live/block0.dat').read_bytes()[4:]))
 def read(t='i'):return np.frombuffer(raw.read(int.from_bytes(raw.read(4),'little')),dtype=t)
 read()
@@ -66,10 +85,11 @@ for cut in ['BODY','HOODIE','JACKET','CARGO','DRESS']:
  ids,uv,rev,base=read(),read('f').reshape(-1,2),read().reshape(-1,3)[:,::-1],int(read()[0])
  layer=m.uv_layers.new()
  layer.data.foreach_set('uv',np.ascontiguousarray(uv[rev].ravel()))
- sub=o.modifiers.new('Studio smoothing','SUBSURF')
- sub.render_levels=2
+ if not game:
+  sub=o.modifiers.new('Studio smoothing','SUBSURF')
+  sub.render_levels=2
  from macro_trim import trim,fabric
- if len(sys.argv)>1 and '--' in sys.argv and cut not in sys.argv[sys.argv.index('--')+1:]:
+ if not game and len(sys.argv)>1 and '--' in sys.argv and cut not in sys.argv[sys.argv.index('--')+1:]:
   o.hide_render=True
   continue
  mat=fabric(cut,dict(HOODIE=(.021,.044,.076),JACKET=(.26,.061,.019),CARGO=(.12,.15,.072),DRESS=(.275,.025,.055))[cut])
@@ -79,8 +99,12 @@ for cut in ['BODY','HOODIE','JACKET','CARGO','DRESS']:
   m.materials.append(metal if cut=='JACKET' else fabric('Gusset',(.08,.098,.044),620))
   for face in m.polygons:
    if min(face.vertices)>=base:face.material_index=1
- details=trim(o,cut,metal)
+ details=game_trim(x,metal) if game else trim(o,cut,metal)
  ctx.view_layer.update()
+ if game and sys.argv[sys.argv.index('--game')+1:] and cut not in sys.argv[sys.argv.index('--game')+1:]:
+  o.hide_render=True
+  for item in details:item.hide_render=True
+  continue
  for label,at,loc,width in [
     ('HOODIE',(0,-.145,1.407),(.30,-1.25,1.71),.350),
     ('REAR',(0,.08,1.652),(.43,1.52,1.97),.635),
@@ -91,7 +115,7 @@ for cut in ['BODY','HOODIE','JACKET','CARGO','DRESS']:
   cam.location=loc
   aim(cam,at)
   cam.data.ortho_scale=width
-  sc.render.filepath=str(Path('artifacts',label+'-tailoring.png').resolve())
+  sc.render.filepath=str(Path('artifacts',label+('-game.png' if game else '-tailoring.png')).resolve())
   bpy.ops.render.render(write_still=True)
  o.hide_render=True
  for item in details:item.hide_render=True

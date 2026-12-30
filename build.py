@@ -17,7 +17,7 @@ out.mkdir(exist_ok=True)
 
 
 def include_kernel(archive, prefix):
-    for name in ("atelier.cpp", "bridge.h", "deform.h", "build_kernel.py"):
+    for name in ("atelier.cpp", "bridge.h", "edge_contact.h", "deform.h", "build_kernel.py"):
         archive.write(repo / "tools" / name, "tools/" + name)
     for name in ("atelier.dll", "atelier.so"):
         binary = repo / "godot/live" / name
@@ -88,11 +88,15 @@ with tempfile.TemporaryDirectory() as tmp:
         run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "samples", marker="Checked DRESS", timeout=600)
         run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "bound", "--challenge",
             marker="Checked DRESS", timeout=600)
+        run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "stress", "--stress",
+            marker="Checked DRESS", timeout=600)
+        if len(list((work / "stress").glob("*.bin"))) != 512:
+            raise RuntimeError("Incomplete stress motion")
         if len(list((work / "bound").glob("*.bin"))) != 512:
             raise RuntimeError("Incomplete Skeleton3D input test")
         if len(list((work / "samples").glob("*.bin"))) != 1552:
             raise RuntimeError("Incomplete garment matrix")
-        run(*base, "--script", "res://test_contact.gd", marker="Forced contact tests passed")
+        run(*base, "--script", "res://test_contact.gd", marker="Swept contact passed including edge-only crossing" if os.name=="nt" else "Forced contact tests passed")
         run(*base, "--script", "res://test_driver.gd", marker="Skinned test particles")
         run(*base, "--", "--verify", marker="Verified 360 cloth steps")
         run(*base, "--", "--verify-shoes", "--trace", marker="Verified 840 footwear frames")
@@ -102,8 +106,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 "-P", repo / "godot/tools/check_blocks.py", "--", work / "samples",
                 marker="Verified block geometry", timeout=900)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
-                "-P", repo / "godot/tools/check_belt.py", "--", work / "samples",
-                marker="Belt clearance passed", timeout=180)
+                "-P", repo / "godot/tools/check_trim.py", "--", work / "samples",
+                marker="Verified trim clearance", timeout=900)
+            for script, passed in (("check_blocks.py", "Verified block geometry"),
+                                   ("check_trim.py", "Verified trim clearance")):
+                run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
+                    "-P", repo / "godot/tools" / script, "--", work / "stress", "--challenge",
+                    marker=passed, timeout=900)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
                 "-P", repo / "godot/tools/check_blocks.py", "--", work / "bound", "--challenge",
                 marker="Verified block geometry", timeout=900)

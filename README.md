@@ -23,6 +23,12 @@ The raylib and SDL client bundle is available from the **Stitches-Atelier-Native
 
 Each row shows two outfits. Read each group from left to right for front, side and back. The animation uses the live Godot fitting room, with a different body in each quadrant.
 
+### Extreme motion
+
+![Godot fitting room showing a deep bend, turn, jump and landing on four builds](docs/media/stress-room.gif)
+
+The second sequence drives the same rigs through turns of up to 83° in either direction, a 96° knee bend, raised arms, a jump and a landing. The camera stays fixed while the characters turn. The clip shows one build per outfit. All four builds were exercised for each garment.
+
 ### Compare the four runtimes
 
 Open a recording to see **all four body types in each outfit**. The jacket fasteners release and close during the stride. The close-ups show the actual game meshes on avatar A, including the hood seam, drawcords, raised pocket edges and wraparound belt.
@@ -42,14 +48,20 @@ Open a recording to see **all four body types in each outfit**. The jacket faste
 
 The close camera uses the same Godot garment geometry as the walk and run. Capture it with `godot --path godot/live --resolution 1728x864 res://blocks.tscn -- --blocks-test "$PWD/frames/MacroCCD" --details`. Use `--angles` in place of `--details` for the three-view comparison.
 
-### Tailoring studies
+### Game meshes under studio lighting
+
+[![Runtime geometry under Cycles lights showing the three-ply drawcords, concentric button rims, pocket stitches and ribbed belt](docs/media/game-studio.jpg)](docs/media/game-studio.jpg)
+
+This comparison uses the fitted rest triangles and the runtime trim bindings from avatar A, without subdivision or additional modelled trim. Cycles supplies the studio lighting and fabric shaders. The game captures above show the shading in each renderer. Run `blender -b --factory-startup -P blender/examples/tailoring_macros.py -- --game` to repeat the comparison.
+
+<details>
+<summary>Original high-resolution tailoring studies and rear hood seam</summary>
 
 [![Blender Cycles studies of the cord ends and eyelets, button placket, cargo welt and continuous dress belt](docs/media/tailoring.jpg)](docs/media/tailoring.jpg)
 
-These Blender Cycles renders use denser stitching, braided cords and fibre shading for inspection. The game versions use lighter meshes attached to the moving garment triangles. The dress belt wraps around the entire waist, including a lining, two keepers and a buckle.
+These reference renders use separate high-resolution curves for the stitching, cords and hardware. The game version uses indexed triangles that follow the garment. Its lined belt wraps around the entire waist, with two keepers and a buckle.
 
-<details>
-<summary>Inspect the rear hood seam in Blender</summary>
+**Rear hood seam**
 
 ![Rear three-quarter view of the rounded crown and stitched centre seam](docs/media/hood-rear.jpg)
 
@@ -294,19 +306,28 @@ To drive a different animation, instantiate `live_cloth.Actor(index)` from the t
 
 ### Collision and performance
 
-The Windows x64 fitting room uses a shared C++ kernel for swept vertex-to-triangle tests against moving body and cloth geometry. The belt and other decorative meshes follow the solved cloth. Button seating has a separate constraint. Coplanar sliding, edge-only impacts and high-speed rotation can still clip. Without a compatible library the fallback uses discrete contacts. See [kernel build instructions](tools/LIVE.md).
+The Windows x64 fitting room uses a shared C++ kernel for continuous vertex-to-triangle and edge-to-edge tests against moving body and cloth geometry. The solver checks moving segments over the entire step using a bound on relative speed. The belt and other decorative meshes follow the solved cloth. Button seating has a separate constraint. The solver assumes linear vertex paths between poses. Grazing or simultaneous contacts, pre-existing intersections and motion outside that approximation can still clip. Without a compatible library the fallback uses discrete contacts. See [kernel build instructions](tools/LIVE.md).
 
 The target is one physics step every **50 ms**. This local Windows test used an RTX 3060, four bodies, three views each and a 1600 × 800 window. Times include simulation and drawing, with capture and frame pacing disabled. Each cell gives the mean and 95th percentile in milliseconds across 95 updates after two warm-up steps. These are measurements of the fitting room on one machine.
 
 | Runtime | Hoodie | Jacket | Cargo | Dress |
 | --- | ---: | ---: | ---: | ---: |
-| Godot | 32.4 / 37.7 | 41.9 / 46.7 | 39.1 / 44.5 | 40.0 / 47.4 |
-| raylib | 23.3 / 25.1 | 23.6 / 26.7 | 27.3 / 32.8 | 34.4 / 37.3 |
-| SDL2 | 20.7 / 22.9 | 21.6 / 23.9 | 28.9 / 34.1 | 36.1 / 39.9 |
-| SDL3 | 21.9 / 24.8 | 22.8 / 26.2 | 31.2 / 43.5 | 37.4 / 42.2 |
+| Godot | 36.1 / 42.3 | 30.3 / 33.1 | 41.7 / 49.2 | 41.7 / 45.3 |
+| raylib | 33.5 / 36.5 | 30.7 / 33.7 | 41.8 / 47.9 | 47.7 / 54.7 |
+| SDL2 | 31.6 / 35.0 | 31.0 / 34.9 | 41.5 / 50.5 | 49.7 / 58.2 |
+| SDL3 | 31.5 / 33.9 | 31.6 / 34.9 | 42.5 / 51.3 | 46.7 / 51.5 |
 
-Use `--bench` with the native commands above or run `godot --path godot/live --resolution 1600x800 res://blocks.tscn -- --bench`. The GIFs are downsampled for the README. The [gallery encoder](tools/media/fitting_room.py) documents the capture folders and generates the stills, videos and GIFs. The 97-frame walk and run audit found no sampled body crossings or non-neighbour cloth intersections on the 16 combinations per runtime. The three native captures matched byte for byte on pose and clothing coordinates, so they shared one geometry audit. A separate check compared the complete belt mesh with the moving dress triangles on every pose. To audit the band independently, run `blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_belt.py -- frames/test` after generating a full capture.
+All four clients averaged under 50 ms in the walk and run benchmark. The jacket timing precedes the final 40 triangles added to close the pocket and placket ends. Some frames exceeded that budget, particularly with the ribbed dress belt. The stress capture was audited separately for geometry.
 
+Use `--bench` with the native commands above or run `godot --path godot/live --resolution 1600x800 res://blocks.tscn -- --bench`. The GIFs are downsampled for the README. The [gallery encoder](tools/media/fitting_room.py) documents the capture folders and generates the stills, videos and GIFs.
+
+### Reproduce the geometry checks
+
+The test matrix includes 97 walk and run steps and 32 stress steps for each of 16 combinations per runtime. The three native clients share a solver. Their body, garment and pocket-load coordinates matched byte for byte, so one independent Blender audit covered those three runs. The Godot geometry was checked separately. Across 8,256 garment frames, the audits found no sampled body crossings, non-neighbour cloth intersections, trim-to-body crossings or belt-to-dress intersections. The smallest sampled vertex clearance was 0.1542 mm.
+
+- `godot/tools/check_blocks.py` checks garment triangles against the body and non-neighbour garment triangles. It also checks both pocket loads.
+- `godot/tools/check_trim.py` checks the attached details against the body and the entire belt against the dress.
+- [Godot commands](godot/live/README.md#stress-motion) and [native commands](tools/LIVE.md#stress-motion) describe the 32-step run. The audits check sampled poses. They do not certify every instant of an arbitrary animation.
 
 The [static comparison tool](tools/native_gallery.py) remains available for rendering saved audit frames. For studio close-ups, run `blender -b --factory-startup -P blender/examples/tailoring_macros.py` from the source root. These Cycles studies add high-resolution thread, trim and hardware geometry for close inspection.
 

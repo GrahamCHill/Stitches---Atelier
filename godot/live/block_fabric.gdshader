@@ -8,6 +8,7 @@ uniform float nap = .18;
 
 void fragment() {
     vec3 base = texture(atlas,UV).rgb * COLOR.rgb;
+    bool brass=UV.x<.002 && UV.y<.002 && COLOR.r>.8 && COLOR.b<.55;
     vec2 weave_uv = UV;
     if (UV2.x>.5) {
         vec2 st = UV2-1.;
@@ -18,6 +19,7 @@ void fragment() {
         base = vec3(.21,.257,.135)*(.68+.32*smoothstep(0.,.06,seam));
         base += vec3(.14,.124,.08)*thread*step(.26,fract(along*28.));
         weave_uv = st*.086;
+        base *= 1.+(texture(yarn,st*1.7).b-.5)*.52;
     }
     vec3 sample_yarn = texture(yarn,weave_uv*repeats).rgb-.5;
     vec3 n = normalize(NORMAL);
@@ -33,7 +35,15 @@ void fragment() {
     }
     float grazing = pow(1.-clamp(abs(dot(VIEW,n)),0.,1.),3.);
     NORMAL = n;
-    ALBEDO = base*(1.+sample_yarn.z*.43)+grazing*vec3(.046,.048,.055);
+    ALBEDO = mix(base,vec3(dot(base,vec3(.2126,.7152,.0722))),.105)*(1.+sample_yarn.z*.43)+grazing*vec3(.046,.048,.055);
     ROUGHNESS = .85+.12*sample_yarn.z;
     SPECULAR = .23;
+    if (brass) {
+        vec3 refl=reflect(-VIEW,normalize(NORMAL));
+        float strip=pow(max(0.,dot(refl,normalize(vec3(-.7,.36,.7)))),9.);
+        ALBEDO=vec3(.47,.224,.067);
+        METALLIC=.77;
+        ROUGHNESS=.32;
+        EMISSION=vec3(1.,.71,.31)*(.08+strip*.57);
+    }
 }

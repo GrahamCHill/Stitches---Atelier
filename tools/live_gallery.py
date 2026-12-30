@@ -17,9 +17,9 @@ def draw(engine,actors,cut,tick,out=None,draw_frame=True):
     if draw_frame:engine.start()
     def advance(pair):
         i,actor=pair
-        if cut==1:
+        if cut==1 and not actor.stress:
             actor.buttons[3:]=[not (32<=tick<60),not (23<=tick<70),not (14<=tick<80)]
-        body,x,centers=actor.step(cut,tick*.05)
+        body,x,centers=actor.step(cut,tick*.05,actor.stress_pose(tick) if actor.stress else None)
         if out:
             if cut==0 or not (out/f'body_{i}_{tick:03}.pose').exists():
                 body.astype('<f4').tofile(out/f'body_{i}_{tick:03}.pose')
@@ -29,8 +29,13 @@ def draw(engine,actors,cut,tick,out=None,draw_frame=True):
         if not draw_frame:return []
         bases=[(-3.43+4.11*(i%2)+1.36*j,2.05*(1-i//2)+.043,0) for j in range(3)]
         if len(actors)==1:bases=[(-1.36+1.36*j,1.17,0) for j in range(3)]
-        return [(cut if k==1 else -1,data) for k,batch in enumerate(actor.batches[cut])
-                for data in batch.views(body if k==0 else x,bases)]
+        commands=[]
+        for k,batch in enumerate(actor.batches[cut]):
+            for base,data in zip(bases,batch.views(body if k==0 else x,bases)):
+                if actor.stress:
+                    data[0][:]=(data[0]-base)*.86+base
+                commands.append((cut if k==1 else -1,data))
+        return commands
     for commands in pool.map(advance,enumerate(actors)):
         for style,data in commands:engine.draw(style,*data)
 
@@ -70,6 +75,7 @@ def main():
     parser.add_argument('--angles',action='store_true',help='Capture three close views of body A')
     parser.add_argument('--bench',action='store_true')
     parser.add_argument('--solo',action='store_true')
+    parser.add_argument('--stress',action='store_true',help='Fast turn, deep squat and jump')
     opts=parser.parse_args()
     if opts.angles and (not opts.capture or opts.backend=='test'):
         parser.error('--angles requires --capture and a renderer')
@@ -78,6 +84,7 @@ def main():
     regression()
     actors=[Actor(i) for i in range(1 if opts.solo else 4)]
     for i,actor in enumerate(actors):
+        actor.stress=opts.stress
         actor.details=bound_trim.load(i)
         actor.batches=[[bound_trim.Batch(actor,i,c,k) for k in range(3)] for c in range(4)]
     if out:out.mkdir(exist_ok=True,parents=True)
@@ -109,14 +116,14 @@ def main():
                 try:
                     start=time.perf_counter()
                     times=[]
-                    for tick in range(97):
+                    for tick in range(32 if opts.stress else 97):
                         before=time.perf_counter()
                         draw(engine,actors,cut,tick,out,engine is not None)
                         if engine and not present(engine,pipe.stdin if pipe else None):return
                         if tick>1:times.append((time.perf_counter()-before)*1000)
                         if not out and not opts.bench:time.sleep(max(0,start+.05*(tick+1)-time.perf_counter()))
                     print('Benchmark',len(actors),style,'mean ms',np.mean(times),'p95',np.percentile(times,95))
-                    print(opts.backend,style,'97 steps',round(time.perf_counter()-start,2),
+                    print(opts.backend,style,tick+1,'steps',round(time.perf_counter()-start,2),
                           'seconds, contacts',sum(a.contacts.hits for a in actors),flush=True)
                 finally:
                     if pipe:

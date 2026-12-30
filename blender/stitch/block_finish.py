@@ -115,6 +115,15 @@ def finish(obj,data):
                     dye((u-.064)**2+(z-.19)**2<.004**2,base*.38)
         topstitch(c,pts,lo,span,style)
         c *= (1+.016*np.sin((x+z)*1550)+.012*np.sin(x*205)*np.cos(z*122))[:,:,None]
+        if data.get("mesh_trim"):
+            # Garment-space fibre and yarn variation. Keep these frequencies
+            # anchored to the UVs when the cloth stretches in the renderer.
+            rng=np.random.default_rng(591+i)
+            grain=rng.standard_normal(c.shape[:2])
+            coarse=sum(np.roll(grain,d,axis=ax) for ax in (0,1) for d in (-1,1))*.5
+            twill=np.sin((x*1.4+z)*2490+.45*np.sin(z*730))
+            fleck=.037*grain+.018*coarse+.021*twill
+            c*=np.clip(1+fleck,.64,1.36)[:,:,None]
     node.image=bpy.data.images.new("Atelier | "+style,size,size,alpha=True)
     node.image.pixels.foreach_set(np.clip(canvas,0,1).ravel())
     node.image.update()

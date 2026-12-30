@@ -108,6 +108,20 @@ class Actor:
         f[trim:]=0.
         self.free=f.astype("f")
 
+    def stress_pose(self,tick):
+        u=tick/31
+        bend=np.sin(2*np.pi*u)**2
+        jump=max(0.,1-((u-.5)/.16)**2)
+        rot=np.zeros((13,3))
+        rot[0,1]=1.45*np.sin(2*np.pi*u)
+        rot[1,0]=-.32*bend
+        for j,s in enumerate((1,-1)):
+            k=3+5*j
+            rot[k:k+5,0]=np.array([-.84,1.68,-.84,-.85,-.58])*bend
+            rot[k+3,2]=s*(.72*jump-.1)
+        local=Rotation.from_euler('zxy',rot[:,[2,0,1]]).as_matrix()
+        return self.transforms(local,self.joints[0,1]*(jump*.32-.27*bend))
+
     def gait(self,time):
         run=smooth(1.75,2.55,time)
         t=2*np.pi*(.9*time+.58*max(time-2.15,0))
@@ -122,12 +136,15 @@ class Actor:
             rot[k:k+5,0]=[-s*stride-.06,bend,s*stride*.38+.05-bend*.23,s*stride,-.22-.43*run]
             rot[k+3,2]=-s*(.21+.055*run)
         local=Rotation.from_euler('zxy',rot[:,[2,0,1]]).as_matrix()
+        return self.transforms(local,((.015+.034*run)*np.cos(t)**2-.012)*self.scale)
+
+    def transforms(self,local,lift):
         pose=np.tile(np.eye(4),(13,1,1))
         for i,parent in enumerate(PARENT):
             pose[i,:3,:3]=local[i]
             pose[i,:3,3]=self.joints[i]-local[i]@self.joints[i]
             if i:pose[i]=pose[parent]@pose[i]
-            else:pose[i,1,3]+=((.015+.034*run)*np.cos(t)**2-.012)*self.scale
+            else:pose[i,1,3]+=lift
         return pose.astype('f')
 
     def jacket(self):

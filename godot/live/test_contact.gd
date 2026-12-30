@@ -31,6 +31,18 @@ func _init():
             push_error("Tunnelling regression failed")
             quit(1)
             return
-        print("Swept contact passed")
+        var blade = PackedVector3Array([Vector3(-.05,0,.03),Vector3(.05,0,.03),Vector3(0,.002,.05)])
+        var barrier = PackedVector3Array([Vector3(0,-.05,0),Vector3(0,.05,0),Vector3(.002,0,-.05)])
+        contacts.previous = blade.duplicate()
+        contacts.last_body = barrier.duplicate()
+        blade[0].z = -.03
+        blade[1].z = -.03
+        prior = contacts.swept_contacts
+        contacts.project(blade,barrier,tri,tri,solver)
+        if contacts.swept_contacts<=prior or blade[0].z+blade[1].z<=0:
+            push_error("Swept edge regression failed")
+            quit(1)
+            return
+        print("Swept contact passed including edge-only crossing")
     print("Forced contact tests passed")
     quit()

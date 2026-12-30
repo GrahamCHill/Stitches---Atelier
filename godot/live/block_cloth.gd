@@ -43,6 +43,18 @@ func step(target: PackedVector3Array, dt: float) -> PackedVector3Array:
         prior = target
     var x = target.duplicate()
     var accel = (wind+Vector3.DOWN*9.81)*dt*dt
+    if ClassDB.class_exists("AtelierKernel"):
+        var n=target.size()
+        var buf=PackedInt32Array([n,-3,edges.size(),trim,0,0,0,0]).to_byte_array()
+        for arr in [target,last,prior,x,offset,velocity,free,edges,PackedVector3Array([accel])]:
+            buf.append_array(arr.to_byte_array())
+        var data=ClassDB.class_call_static("AtelierKernel","compute",buf)
+        var end=32+48*n
+        offset=data.slice(end,end+12*trim).to_vector3_array()
+        velocity=data.slice(end+12*trim,end+24*trim).to_vector3_array()
+        prior=last
+        last=target
+        return data.slice(end-12*n,end).to_vector3_array()
     for i in trim:
         var inertia = (last[i]*2.-prior[i]-target[i]).limit_length(.04)
         velocity[i] = .71*velocity[i]-.33*offset[i]+free[i]*(.055*accel+.19*inertia)

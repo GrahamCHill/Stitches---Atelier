@@ -103,6 +103,17 @@ func prepare(track: Dictionary, dress: bool):
     track.weights = weights
     track.ends = ends
     track.skirt = skirt
+    if track.get("contact_native",false):
+        var sparse = PackedByteArray()
+        sparse.resize(12*ids.size())
+        var offset = 0
+        for i in ends.size():
+            while offset<ends[i]:
+                sparse.encode_s32(offset*12,i)
+                sparse.encode_s32(offset*12+4,ids[offset])
+                sparse.encode_float(offset*12+8,weights[offset])
+                offset+=1
+        track.sparse=sparse
 
 func skin(track: Dictionary) -> PackedVector3Array:
     var out := PackedVector3Array()
@@ -111,13 +122,28 @@ func skin(track: Dictionary) -> PackedVector3Array:
     var weights: PackedFloat32Array = track.weights
     var ends: PackedInt32Array = track.ends
     var j := 0
-    out.resize(points.size())
-    for i in points.size():
-        var v := Vector3.ZERO
-        while j<ends[i]:
-            v += (pose[ids[j]]*points[i])*weights[j]
-            j += 1
-        out[i] = v
+    if track.has("sparse"):
+        var buf=PackedInt32Array([points.size(),-2,ids.size(),0,0,0,0,0]).to_byte_array()
+        buf.append_array(points.to_byte_array())
+        buf.append_array(track.sparse)
+        var matrices=PackedFloat32Array()
+        for m in pose:
+            var b=m.basis
+            var t=m.origin
+            matrices.append_array(PackedFloat32Array([b.x.x,b.y.x,b.z.x,t.x,b.x.y,b.y.y,b.z.y,t.y,b.x.z,b.y.z,b.z.z,t.z,0,0,0,1]))
+        buf.append_array(matrices.to_byte_array())
+        var start=buf.size()
+        buf.resize(start+12*points.size())
+        var result=ClassDB.class_call_static("AtelierKernel","compute",buf)
+        out=result.slice(start).to_vector3_array()
+    else:
+        out.resize(points.size())
+        for i in points.size():
+            var v := Vector3.ZERO
+            while j<ends[i]:
+                v += (pose[ids[j]]*points[i])*weights[j]
+                j += 1
+            out[i] = v
     # The skirt spans both legs. Expand the front and rear only by the
     # advancing and retreating thigh displacements in pelvis space.
     if track.skirt.size():

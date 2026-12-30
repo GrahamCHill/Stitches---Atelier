@@ -25,7 +25,9 @@ for index in range(4):
         tris=read(stream,'i').tolist()
     for arg in sys.argv[sys.argv.index('--')+1:]:
         folder=Path(arg)
-        for frame in range(97):
+        steps=32 if '--challenge' in sys.argv else 97
+        if arg=='--challenge':continue
+        for frame in range(steps):
             x=np.fromfile(folder/f'DRESS_{index}_{frame:03}.bin','f').reshape(-1,3)
             assert len(x)==n
             a,b,c=x[ids].transpose(1,0,2)

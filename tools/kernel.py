@@ -45,3 +45,14 @@ def regression():
     moved=patch+[0,0,.06]
     assert sweep(x,x.copy(),moved,patch,tri,empty,1)[2]==1
     assert np.isclose(x[0,2],.0625)
+
+    # No vertex projects onto the opposing triangle at any time.
+    a=np.array([[-.05,0,.03],[.05,0,.03],[0,.002,.05]])
+    b=np.array([[0,-.05,0],[0,.05,0],[.002,0,-.05]])
+    for same in (False,True):
+        start=np.vstack((a,b)) if same else a.copy()
+        x=start.copy()
+        x[:2,2]=-.03
+        faces=np.vstack((tri,tri+3)) if same else tri
+        stats=sweep(x,start,b,b,empty if same else tri,faces,len(x))
+        assert stats[2]>0 and x[:2,2].mean()>(x[3:5,2].mean() if same else 0)

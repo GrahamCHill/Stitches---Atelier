@@ -19,7 +19,48 @@ static void call(void*,void*,const void*const*args,int64_t argc,void*ret,GDExten
     FN(VariantDuplicate,"variant_duplicate")(args[0],ret,false);
     int *data=(int*)FN(PackedByteArrayOperatorIndex,"packed_byte_array_operator_index")(ptr(bytes)(ret),0);
     int n=data[0],nb=data[1],nf=data[2],ns=data[3];
-    if(nb==-1){
+    if(nb==-3){
+        // Target, last, prior, output, offset, velocity, mobility and edges.
+        if(n<=0||ns<=0||ns>n||nf<0||nf%2||size!=44+48LL*n+28LL*ns+4LL*nf)return;
+        V*target=(V*)(data+8),*last=target+n,*prior=last+n,*x=prior+n;
+        V*offset=x+n,*velocity=offset+ns;
+        auto mobility=(float*)(velocity+ns);
+        auto edge=(int*)(mobility+ns);
+        V accel=*(V*)(edge+nf);
+        auto limit=[](V v,float length){return v*min(1.f,length/max(1e-10f,sqrtf(v.sq())));};
+        for(int i=0;i<ns;i++){
+            V inertia=limit(last[i]*2.f-prior[i]-target[i],.04f);
+            velocity[i]=velocity[i]*.71f-offset[i]*.33f+(accel*.055f+inertia*.19f)*mobility[i];
+            x[i]=target[i]+(offset[i]+velocity[i]);
+        }
+        for(int pass=0;pass<2;pass++)for(int j=0;j<nf;j+=2){
+            int a=edge[j],b=edge[j+1];
+            if(unsigned(a)>=unsigned(ns)||unsigned(b)>=unsigned(ns))return;
+            V delta=x[b]-x[a];
+            V corr=delta*(.29f*(1.f-sqrtf((target[a]-target[b]).sq())/max(1e-6f,sqrtf(delta.sq()))));
+            x[a]=x[a]+corr*mobility[a];
+            x[b]=x[b]-corr*mobility[b];
+        }
+        for(int i=0;i<ns;i++){
+            V d=limit(x[i]-target[i],.014f*mobility[i]);
+            velocity[i]=d-offset[i];offset[i]=d;x[i]=target[i]+d;
+        }
+        err->error=GDEXTENSION_CALL_OK;
+        return;
+    }
+    if(nb==-2){
+        // Cached sparse bone weights, 13 row-major global skin transforms.
+        if(n<=0||nf<=0||size!=32+24LL*n+12LL*nf+13*64)return;
+        auto src=(V*)(data+8);
+        auto map=(Influence*)(src+n);
+        for(int j=0;j<nf;j++)if(unsigned(map[j].index)>=unsigned(n)||unsigned(map[j].bone)>=13)return;
+        auto poses=(float*)(map+nf);
+        auto out=(V*)(poses+13*16);
+        fill(out,out+n,V{});
+        skin_points(src,map,nf,poses,out);
+        err->error=GDEXTENSION_CALL_OK;
+        return;
+    }else if(nb==-1){
         if(n<=0||nf<=0||size!=32+12LL*n+36LL*nf)return;
         V*src=(V*)(data+8);
         V*params=src+n+nf;

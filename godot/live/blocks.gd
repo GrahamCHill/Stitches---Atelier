@@ -7,6 +7,7 @@ const HEIGHTS = [1.81,1.68,1.87,1.60]
 const COLORS = ["218785","b45128","86935b","be425e"]
 var actors = []
 var challenge = false
+var stress = false
 var finishes = []
 var cut = 0
 var frame = 0
@@ -164,6 +165,10 @@ func jacket_target(actor: Dictionary, track: Dictionary, height: float):
     var openings: PackedFloat32Array = actor.openings
     for j in 6:
         openings[j] = move_toward(openings[j],actor.button_goals[j],.20)
+    if actor.has("last_open") and actor.last_open==openings:
+        var cached=track.duplicate()
+        cached.points=actor.seated
+        return actor.driver.skin(cached)
     var weights: PackedFloat32Array = actor.button_weights
     var rest: PackedVector3Array = track.points
     var x = rest.duplicate()
@@ -197,6 +202,8 @@ func jacket_target(actor: Dictionary, track: Dictionary, height: float):
         if is_finite(lift):
             for k in range(start,start+stride):
                 x[k].z += lift+.0012*height/1.81
+    actor.last_open = openings.duplicate()
+    actor.seated = x
     var working = track.duplicate()
     working.points = x
     return actor.driver.skin(working)
@@ -214,7 +221,7 @@ func sample_pose(index):
     var actor = actors[index]
     var track = actor.tracks[cut+1]
     if challenge:
-        preload("res://test_block_motion.gd").pose(actor.driver.rig,frame)
+        preload("res://test_block_motion.gd").pose(actor.driver.rig,frame,stress)
     elif not actor.external:
         actor.driver.animate(frame*.05)
     actor.driver.sample()
@@ -292,9 +299,16 @@ func _ready():
     hardware.shader.code = """shader_type spatial;
 render_mode cull_disabled;
 void fragment(){
-    bool brass = COLOR.r>.75 && COLOR.g>.34 && COLOR.b<.2;
+    bool brass = COLOR.r>.72 && COLOR.g>.27 && COLOR.b<.14;
     ALBEDO=COLOR.rgb;
-    METALLIC=brass?.86:0.;
+    if (brass) {
+        vec3 r=reflect(-VIEW,normalize(NORMAL));
+        float box=pow(max(0.,dot(r,normalize(vec3(-.65,.52,.78)))),10.);
+        float strip=pow(abs(r.x),22.);
+        ALBEDO=vec3(.46,.20,.065);
+        EMISSION=vec3(1.,.74,.39)*(.046+.59*box+.25*strip);
+    }
+    METALLIC=brass?.81:0.;
     ROUGHNESS=brass?.27:.76;
 }"""
     texture.vertex_color_use_as_albedo = true
@@ -371,7 +385,12 @@ void fragment(){
         dump = args[args.find("--blocks-test")+1]
         DirAccess.make_dir_recursive_absolute(dump)
         get_window().content_scale_size = Vector2i(1728,864)
-        challenge = "--challenge" in args
+        stress = "--stress" in args
+        challenge = stress or "--challenge" in args
+        if stress:
+            for actor in actors:
+                for pair in actor.views:
+                    pair[0].get_parent().scale=Vector3.ONE*.86
         if challenge:
             for index in 4:
                 var source = actors[index].driver.rig.duplicate()
