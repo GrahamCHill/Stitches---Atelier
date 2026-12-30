@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+
+# Co-rotating cloth offsets. Adjacent vertices resist differential stretching.
+var offset := PackedVector3Array()
+var velocity := PackedVector3Array()
+var last := PackedVector3Array()
+var prior := PackedVector3Array()
+var free := PackedFloat32Array()
+var edges := PackedInt32Array()
+var trim: int
+var wind := Vector3.ZERO
+
+func _init(track: Dictionary, cut: int, height: float):
+    trim = track.trim
+    offset.resize(trim)
+    velocity.resize(trim)
+    for i in trim:
+        var p: Vector3 = track.points[i]/height
+        var f = 1.-smoothstep(.52,.78,p.y)
+        if cut==2: f = .13*(1.-smoothstep(.26,.43,p.y))
+        if cut==3: f = 1.-smoothstep(.31,.57,p.y)
+        if cut==1: f *= smoothstep(.01,.064,absf(p.x))
+        free.append(f)
+    var faces: PackedInt32Array = track.faces
+    for j in range(0,faces.size(),3):
+        for k in 3:
+            var a = faces[j+k]
+            var b = faces[j+(k+1)%3]
+            if a<b and b<trim:
+                edges.append(a)
+                edges.append(b)
+
+func reset():
+    last.clear()
+    prior.clear()
+    offset.fill(Vector3.ZERO)
+    velocity.fill(Vector3.ZERO)
+
+func step(target: PackedVector3Array, dt: float) -> PackedVector3Array:
+    if last.is_empty():
+        last = target
+        prior = target
+    var x = target.duplicate()
+    var accel = (wind+Vector3.DOWN*9.81)*dt*dt
+    for i in trim:
+        var inertia = (last[i]*2.-prior[i]-target[i]).limit_length(.04)
+        velocity[i] = .71*velocity[i]-.33*offset[i]+free[i]*(.055*accel+.19*inertia)
+        x[i] += offset[i]+velocity[i]
+    for pass_id in 2:
+        for j in range(0,edges.size(),2):
+            var a = edges[j]
+            var b = edges[j+1]
+            var delta = x[b]-x[a]
+            var corr = delta*(.29*(1.-target[a].distance_to(target[b])/maxf(.000001,delta.length())))
+            x[a] += corr*free[a]
+            x[b] -= corr*free[b]
+    for i in trim:
+        var d = (x[i]-target[i]).limit_length(.014*free[i])
+        velocity[i] = d-offset[i]
+        offset[i] = d
+        x[i] = target[i]+d
+    prior = last
+    last = target
+    return x

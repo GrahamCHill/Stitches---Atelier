@@ -10,8 +10,8 @@ from mathutils.geometry import barycentric_transform
 
 def pixels(image):
     w,h = image.size
-    if not w or not h or image.channels!=4:
-        raise ValueError("Load an RGBA image before stamping")
+    if not w or not h:
+        raise ValueError("Load a valid image before stamping")
     buf = np.empty(w*h*4,dtype=np.float32)
     image.pixels.foreach_get(buf)
     return buf.reshape(h,w,4)
@@ -25,6 +25,8 @@ def print_at(obj,origin,direction,settings,rows):
     if hit is None:
         raise ValueError("Click the fabric to print")
     f = mesh.polygons[index]
+    if f.material_index!=0:
+        raise ValueError("Choose a fabric panel, away from the hardware or pocket binding")
     coords = [mesh.vertices[i].co for i in f.vertices]
     uv = [mesh.uv_layers.active.data[i].uv.to_3d() for i in f.loop_indices]
     center = barycentric_transform(hit,*coords,*uv)
@@ -33,10 +35,20 @@ def print_at(obj,origin,direction,settings,rows):
             (Vector((1,0,0)),Vector((0,1,0)))]
     if min(v.length for v in axes)<1e-6:
         raise ValueError("Select a non-degenerate UV triangle")
-    size = 2048
+    mat = obj.data.materials[0]
+    node = mat.node_tree.nodes.get("Atelier print") if mat.use_nodes else None
+    size = node.image.size[0] if node and node.image else 2048
     tile_x,tile_y = int(center.x*2),int(center.y*rows)
-    y,x = np.mgrid[tile_y*size//rows:(tile_y+1)*size//rows,
-                   tile_x*size//2:(tile_x+1)*size//2]
+    # Restrict work to the rotated artwork footprint on this UV island.
+    aspect = settings.print_image.size[1]/max(settings.print_image.size[0],1) if settings.print_image else 1.
+    radius = .51*settings.print_width*math.hypot(1,aspect)
+    def bounds(pos,axis,tile,div):
+        delta = radius/axis.length
+        return slice(max(int(size*(pos-delta)),tile*size//div),
+                     min(math.ceil(size*(pos+delta)),(tile+1)*size//div))
+    ys = bounds(center.y,axes[1],tile_y,rows)
+    xs = bounds(center.x,axes[0],tile_x,2)
+    y,x = np.ogrid[ys,xs]
     u = ((x+.5)/size-center.x)*axes[0].length/settings.print_width
     v = ((y+.5)/size-center.y)*axes[1].length/settings.print_width
     if axes[0].cross(axes[1]).dot(direction)>0:
@@ -47,9 +59,18 @@ def print_at(obj,origin,direction,settings,rows):
         src = pixels(settings.print_image)
         h,w = src.shape[:2]
         v *= w/h
-        rgba = src[np.clip(((v+.5)*h).astype(int),0,h-1),
-                   np.clip(((u+.5)*w).astype(int),0,w-1)]
-        color = rgba[:,:,:3]
+        # Filter premultiplied colours so transparent edges keep their hue.
+        px = np.clip((u+.5)*w-.5,0,w-1)
+        py = np.clip((v+.5)*h-.5,0,h-1)
+        ix,iy = px.astype(int),py.astype(int)
+        fx,fy = px-ix,py-iy
+        if settings.print_image.alpha_mode!='PREMUL':
+            src[:,:,:3] *= src[:,:,3:]
+        rgba = np.zeros((*px.shape,4),dtype='f')
+        for dx,wx in ((0,1-fx),(1,fx)):
+            for dy,wy in ((0,1-fy),(1,fy)):
+                rgba += src[np.minimum(iy+dy,h-1),np.minimum(ix+dx,w-1)]*(wx*wy)[:,:,None]
+        color = rgba[:,:,:3]/np.maximum(rgba[:,:,3:],1e-7)
         alpha = rgba[:,:,3]*((abs(u)<.5)&(abs(v)<.5))
     else:
         # Twin peaks, a sun and two baseline strokes.
@@ -58,7 +79,6 @@ def print_at(obj,origin,direction,settings,rows):
         alpha = sun | ((v>-.16)&(abs(v-ridge)<.045)) | (
             (abs(u)<.46)&(abs(v+.222)<.018)) | ((abs(u)<.28)&(abs(v+.293)<.012))
         color = np.array(settings.print_color)
-    mat = obj.active_material
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
     shader = next((n for n in nodes if n.type=='BSDF_PRINCIPLED'),None)

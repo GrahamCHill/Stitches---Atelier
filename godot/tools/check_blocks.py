@@ -10,6 +10,7 @@ from stitch.surface_check import audit
 
 folder = Path(sys.argv[sys.argv.index('--')+1])
 cuts = sys.argv[sys.argv.index('--')+2:] or ['CARGO','DRESS','HOODIE','JACKET']
+if cuts==['--challenge']: cuts += ['HOODIE','JACKET','CARGO','DRESS']
 errors = 0
 for idx,h in enumerate([1.81,1.68,1.87,1.60]):
     project = Path('demo') if Path('demo/block0.dat').exists() else Path('godot/live')
@@ -21,10 +22,11 @@ for idx,h in enumerate([1.81,1.68,1.87,1.60]):
 
     def track():
         f = read().reshape(-1,3).tolist()
-        x = read('<f4').reshape(97,-1,3)
-        return f,x[:,:,[0,2,1]]*[1,-1,1]
+        x = read('<f4').reshape(-1,3)
+        return f,x[:,[0,2,1]]*[1,-1,1]
 
-    bf,bodies = track()
+    joints = read('<f4').reshape(13,3)
+    bf,rest = track()
     for cut in ('HOODIE','JACKET','CARGO','DRESS'):
         faces,base = track()
         if cut == 'DRESS':
@@ -32,14 +34,15 @@ for idx,h in enumerate([1.81,1.68,1.87,1.60]):
         ids,uv,reverse,trim = (read() for _ in range(4))
         assert np.array_equal(ids[reverse].reshape(-1,3)[:,::-1],faces)
         if cut not in cuts: continue
-        belt = abs(base[0,:,2]/h-.61)<.022
-        for i in range(97):
-            body = bodies[i]
+        belt = abs(base[:,2]/h-.61)<.022
+        for i in range(32 if "--challenge" in cuts else 97):
+            body = np.fromfile(folder/f'body_{idx}_{i:03}.pose','<f4').reshape(-1,3)[:,[0,2,1]]*[1,-1,1]
+            assert body.shape==rest.shape and np.isfinite(body).all()
             tree = BVHTree.FromPolygons(body.tolist(),bf,all_triangles=True)
             v = np.fromfile(folder/f'{cut}_{idx}_{i:03}.bin','<f4').reshape(-1,3)
-            assert np.isfinite(v).all() and len(v)==len(base[i])+2*(cut=='CARGO')
+            assert np.isfinite(v).all() and len(v)==len(base)+2*(cut=='CARGO')
             v = v[:,[0,2,1]]*[1,-1,1]
-            x = v[:len(base[i])]
+            x = v[:len(base)]
             pts = [Vector(a) for a in x]
             hits,folds,gaps = audit(pts,faces,tree)
             extra = []
@@ -64,11 +67,13 @@ for idx,h in enumerate([1.81,1.68,1.87,1.60]):
                         n += 1
                         origin = p+ray*.000001
                     bad += int(gap<=0 or n%2==0)
-                    extra.extend([gap*1000,n%2,np.linalg.norm(front[6]-base[i,k+6])*1000])
+                    extra.extend([gap*1000,n%2,np.linalg.norm(front[6]-base[k+6])*1000])
             elif cut=='DRESS':
-                extra = [np.mean([tree.find_nearest(Vector(p))[3] for p in base[i,belt]])*1000,
+                extra = [np.max(np.array(gaps)[belt])*1000,
                          np.mean(np.array(gaps)[belt])*1000]
             errors += bad
+            if bad:
+                print('LOC',cut,idx,i,[(a,x[faces[a]].mean(0).round(3)) for a,b in (hits+folds)[:1]])
             print('QA',idx,cut,i,len(hits),len(folds),round(min(gaps)*1000,4),bad,*[round(float(e),4) for e in extra],flush=True)
 assert not errors, errors
 

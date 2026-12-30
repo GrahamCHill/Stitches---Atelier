@@ -61,7 +61,8 @@ def settle(data,body,origin):
     rest=sim.x.copy()/k
     if cut=='JACKET':
         from .live_zip import Zipper
-        sim.zip=Zipper(rest,ids,k)
+        from .placket import ButtonFront
+        sim.zip=(ButtonFront if data.get("front")=="BUTTONS" else Zipper)(rest,ids,k)
     if cut in {'JACKET','HOODIE','DRESS'}:
         pts=(np.asarray(body.points)-np.asarray(origin))/k
         outer=pts[(abs(abs(pts[:,0])-.32)<.013)&(pts[:,2]>-.2)]
@@ -126,5 +127,9 @@ def settle(data,body,origin):
     sim.pocket_open=.25
     if cut in {'CARGO','JACKET'}:
         from .attachments import Attachments
-        sim.trim=Attachments(sim,geom[0])
+        if data.get("front")=="BUTTONS" and cut=="JACKET":
+            from .placket import Placket
+            sim.trim=Placket(sim)
+        else:
+            sim.trim=Attachments(sim,geom[0])
     return sim,geom

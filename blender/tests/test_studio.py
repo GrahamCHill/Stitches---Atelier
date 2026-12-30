@@ -109,6 +109,25 @@ assert np.any(buf[:,:1024,1]<.01) and np.all(buf[:,1024:,1]>.1)
 settings.print_image=None
 print_at(obj,Vector((0,2,0)),Vector((0,-1,0)),settings,1)
 assert image.packed_file and np.any(pixels(image)[:,1024:,0]>.95)
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    svg = Path(tmp)/'badge.svg'
+    svg.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><path fill="#00ff00" d="M0 0 L60 0 L30 30Z"/></svg>')
+    count = len(bpy.data.objects)
+    assert bpy.ops.stitch.stamp_file(filepath=str(svg))=={'FINISHED'}
+    mark = settings.print_image
+    assert len(bpy.data.objects)==count and mark.packed_file
+    assert np.isclose(mark.size[0]/mark.size[1],2,atol=.01)
+    assert pixels(mark)[:,:,3].min()==0 and pixels(mark)[:,:,3].max()==1
+    mark.file_format='PNG'
+    mark.filepath_raw=str(Path(tmp)/'stamp.png')
+    mark.save()
+    for path in (svg,Path(tmp)/'stamp.png'):
+        bpy.ops.stitch.stamp_file(filepath=str(path))
+        print_at(obj,Vector((0,-2,0)),Vector((0,1,0)),settings,1)
+        rgba=pixels(image)
+        assert np.any((rgba[:,:1024,1]>.9)&(rgba[:,:1024,0]<.1))
+    settings.print_image=None
 from stitch.live_blocks import draft,STYLES
 from collections import Counter
 for style in STYLES:
@@ -131,6 +150,19 @@ for style in ("JACKET","CARGO"):
     sim.cut=style
     sim.scale=1.
     if style=="JACKET":
+        from stitch.placket import ButtonFront,Placket
+        sim.zip=ButtonFront(sim.x,ids,1.)
+        trim=Placket(sim)
+        rest=sim.x.copy()
+        for closed in (True,False,True):
+            sim.zip.fastened[-1]=float(closed)
+            for _ in range(100):
+                sim.zip.constrain(rest)
+            fitted=trim.positions(sim.weld.reduce(rest))
+            a,b=trim.row
+            overlap=(fitted[b]-fitted[a])[sim.zip.slots,0]
+            assert min(overlap[:-1])>.025
+            assert overlap[-1]>.025 if closed else overlap[-1]<-.02
         sim.zip=Zipper(sim.x,ids,1.)
         left,right=sim.zip.edges
         sim.zip.constrain(sim.x)

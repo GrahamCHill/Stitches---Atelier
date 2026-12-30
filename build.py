@@ -74,7 +74,11 @@ with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(demo) as z:
             z.extractall(work / "demo")
         base = [godot, "--headless", "--path", work / "demo"]
-        run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "samples", marker="Checked DRESS")
+        run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "samples", marker="Checked DRESS", timeout=600)
+        run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "bound", "--challenge",
+            marker="Checked DRESS", timeout=600)
+        if len(list((work / "bound").glob("*.bin"))) != 512:
+            raise RuntimeError("Incomplete Skeleton3D input test")
         if len(list((work / "samples").glob("*.bin"))) != 1552:
             raise RuntimeError("Incomplete garment matrix")
         run(*base, "--script", "res://test_driver.gd", marker="Skinned test particles")
@@ -84,6 +88,9 @@ with tempfile.TemporaryDirectory() as tmp:
         if target == "all":
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
                 "-P", repo / "godot/tools/check_blocks.py", "--", work / "samples",
+                marker="Verified block geometry", timeout=900)
+            run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
+                "-P", repo / "godot/tools/check_blocks.py", "--", work / "bound", "--challenge",
                 marker="Verified block geometry", timeout=900)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
                 "-P", repo / "godot/tools/check_stride.py", "--", "--package", "--body",

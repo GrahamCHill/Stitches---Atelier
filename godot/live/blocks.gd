@@ -6,6 +6,7 @@ const CUTS = ["HOODIE","JACKET","CARGO","DRESS"]
 const HEIGHTS = [1.81,1.68,1.87,1.60]
 const COLORS = ["218785","b45128","86935b","be425e"]
 var actors = []
+var challenge = false
 var finishes = []
 var cut = 0
 var frame = 0
@@ -24,11 +25,14 @@ func load_actor(index):
     var stream = StreamPeerBuffer.new()
     stream.data_array = file.get_buffer(file.get_length()-4).decompress(size,FileAccess.COMPRESSION_DEFLATE)
     var actor = {"tracks":[], "views":[], "pockets":[Pouch.new(),Pouch.new()], "props":[]}
+    actor.driver = preload("res://block_rig.gd").new(self,read_array(stream).to_vector3_array(),HEIGHTS[index])
+    actor.external = false
     for i in 5:
         var faces = read_array(stream).to_int32_array()
         var points = read_array(stream).to_vector3_array()
-        actor.tracks.append({"faces":faces,"points":points,"count":points.size()/97,"colors":[]})
+        actor.tracks.append({"faces":faces,"points":points,"count":points.size(),"colors":[]})
         var track = actor.tracks[i]
+        actor.driver.prepare(track,i==4)
         if i==0:
             track.reverse = faces.duplicate()
             track.reverse.reverse()
@@ -41,8 +45,12 @@ func load_actor(index):
         track.uv = read_array(stream).to_vector2_array()
         track.reverse = read_array(stream).to_int32_array()
         track.trim = read_array(stream).to_int32_array()[0]
+        track.solver = preload("res://block_cloth.gd").new(track,i-1,HEIGHTS[index])
         for j in track.remap.size():
             if track.remap[j]>=track.trim: track.uv[j] = Vector2(.001,.001)
+    actor.button_weights = read_array(stream).to_float32_array()
+    actor.button_goals = PackedFloat32Array([0.,0.,0.,0.,0.,0.])
+    actor.openings = actor.button_goals.duplicate()
     for side in 3:
         var pivot = Node3D.new()
         pivot.position = Vector3(-3.43+4.11*(index%2)+1.36*side,2.05*(1-index/2)+.043,0)
@@ -70,8 +78,12 @@ func load_actor(index):
     actor.hips = preload("res://hip_fit.gd").new(actor.tracks[0],actor.tracks[4],HEIGHTS[index])
     actors.append(actor)
 
-func pose(track):
-    return track.points.slice(frame*track.count,(frame+1)*track.count)
+func bind_animation(index: int, skeleton: Skeleton3D, mapping: Dictionary = {}) -> bool:
+    if index<0 or index>=actors.size() or not actors[index].driver.bind(skeleton,mapping):
+        return false
+    actors[index].external = true
+    for t in actors[index].tracks.slice(1): t.solver.reset()
+    return true
 
 func surface(track: Dictionary,x: PackedVector3Array,index: int,body: bool):
     var arrays = []
@@ -123,16 +135,83 @@ func surface(track: Dictionary,x: PackedVector3Array,index: int,body: bool):
         arrays[Mesh.ARRAY_VERTEX] = verts
         arrays[Mesh.ARRAY_NORMAL] = smooth
         arrays[Mesh.ARRAY_TEX_UV] = track.uv
+        if not track.has("detail"):
+            var detail := PackedVector2Array()
+            for id in track.remap:
+                var k = (id-track.trim)%169
+                detail.append(Vector2(1.+(k%13)/12.,1.+(k/13)/12.) if id>=track.trim and cut==2 else Vector2.ZERO)
+            track.detail = detail
+        arrays[Mesh.ARRAY_TEX_UV2] = track.detail
     arrays[Mesh.ARRAY_INDEX] = track.reverse
     var mesh = ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
     return mesh
 
+func set_button(index: int, button: int, fastened: bool):
+    if index<0 or index>=actors.size() or button<0 or button>=6: return false
+    actors[index].button_goals[button] = 0. if fastened else 1.
+    return true
+
+func jacket_target(actor: Dictionary, track: Dictionary, height: float):
+    var openings: PackedFloat32Array = actor.openings
+    for j in 6:
+        openings[j] = move_toward(openings[j],actor.button_goals[j],.20)
+    var weights: PackedFloat32Array = actor.button_weights
+    var rest: PackedVector3Array = track.points
+    var x = rest.duplicate()
+    for i in x.size():
+        var release := 0.
+        for j in 6:
+            release += weights[i*6+j]*openings[j]
+        x[i].x += release*.036*height/1.81
+    # Seat each rim against the outermost layer under its footprint. A
+    # released button drops onto the underlap as the top flap clears it.
+    var faces: PackedInt32Array = track.faces
+    var stride: int = (x.size()-track.trim)/6
+    for j in 6:
+        var start: int = track.trim+j*stride
+        var center: Vector3 = x[start+stride-2]
+        var lift := -INF
+        for f in range(0,faces.size(),3):
+            var a = x[faces[f]]
+            if faces[f]>=track.trim: break
+            if a.z<0 or absf(a.y-center.y)>.075 or absf(a.x-center.x)>.09: continue
+            var ab = x[faces[f+1]]-a
+            var ac = x[faces[f+2]]-a
+            var det = ab.x*ac.y-ab.y*ac.x
+            if absf(det)<.0000001: continue
+            for q in range(0,21,2):
+                var p = (x[start+q] if q<20 else center)-a
+                var u = (p.x*ac.y-p.y*ac.x)/det
+                var v = (ab.x*p.y-ab.y*p.x)/det
+                if u>=0 and v>=0 and u+v<=1:
+                    lift = maxf(lift,u*ab.z+v*ac.z-p.z)
+        if is_finite(lift):
+            for k in range(start,start+stride):
+                x[k].z += lift+.0012*height/1.81
+    var working = track.duplicate()
+    working.points = x
+    return actor.driver.skin(working)
+
 func update_actor(index):
     var actor = actors[index]
     var track = actor.tracks[cut+1]
-    var body = pose(actor.tracks[0])
-    var x = pose(track)
+    if challenge:
+        preload("res://test_block_motion.gd").pose(actor.driver.rig,frame)
+    elif not actor.external:
+        actor.driver.animate(frame*.05)
+    actor.driver.sample()
+    var body = actor.driver.skin(actor.tracks[0])
+    var x = jacket_target(actor,track,HEIGHTS[index]) if cut==1 else actor.driver.skin(track)
+    if not actor.external:
+        var floor_y = INF
+        for point in body:
+            floor_y = minf(floor_y,point.y)
+        var lift = Transform3D(Basis.IDENTITY,Vector3.DOWN*floor_y)
+        body = lift*body
+        x = lift*x
+    if frame==0 and not actor.external: track.solver.reset()
+    x = track.solver.step(x,.05)
     var centers = PackedVector3Array()
     var scale_factor = HEIGHTS[index]/1.81
     if cut == 3:
@@ -140,7 +219,15 @@ func update_actor(index):
             var k = actor.belt[j]
             var delta = x[k]-body[actor.targets[j]]
             x[k] -= delta*actor.weights[j]*maxf(0,1-.013*scale_factor/maxf(delta.length(),.000001))
-        actor.hips.apply(x,body)
+        # Work in pelvis space for imported turns and translated root poses.
+        if actor.external:
+            var pelvis = actor.driver.pose[0]
+            var inverse = pelvis.affine_inverse()
+            var local = inverse*x
+            actor.hips.apply(local,inverse*body)
+            x = pelvis*local
+        else:
+            actor.hips.apply(x,body)
     for j in 2:
         var pocket = actor.pockets[j]
         if cut == 2:
@@ -149,6 +236,9 @@ func update_actor(index):
             props[j].visible = cut==2 and pocket.item!=null
             if props[j].visible: props[j].position = pocket.item.position
     if test:
+        var body_file = FileAccess.open(dump+"/body_%d_%03d.pose"%[index,frame],FileAccess.WRITE)
+        body_file.store_buffer(body.to_byte_array())
+        body_file.close()
         var out = FileAccess.open(dump+"/%s_%d_%03d.bin"%[CUTS[cut],index,frame],FileAccess.WRITE)
         out.store_buffer(x.to_byte_array())
         out.store_buffer(centers.to_byte_array())
@@ -165,14 +255,22 @@ func _ready():
     texture.vertex_color_use_as_albedo = true
     texture.cull_mode = BaseMaterial3D.CULL_DISABLED
     texture.roughness = .91
+    var fibre = Image.new()
+    fibre.load_png_from_buffer(FileAccess.get_file_as_bytes("res://fibre.dat"))
+    fibre.generate_mipmaps()
+    var yarn = ImageTexture.create_from_image(fibre)
     for style in CUTS:
-        var mat = texture.duplicate()
+        var mat = ShaderMaterial.new()
+        mat.shader = preload("res://block_fabric.gdshader")
+        mat.set_shader_parameter("yarn",yarn)
+        mat.set_shader_parameter("repeats",[15.,21.,18.,24.][CUTS.find(style)])
+        mat.set_shader_parameter("nap",[.58,.34,.46,.28][CUTS.find(style)])
         var image = Image.new()
         image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://"+style+"_block.dat"))
         image.flip_y()
         image.fill_rect(Rect2i(0,0,10,10),Color.WHITE)
         image.generate_mipmaps()
-        mat.albedo_texture = ImageTexture.create_from_image(image)
+        mat.set_shader_parameter("atlas",ImageTexture.create_from_image(image))
         finishes.append(mat)
     var camera = Camera3D.new()
     camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -198,11 +296,32 @@ func _ready():
         dump = args[args.find("--blocks-test")+1]
         DirAccess.make_dir_recursive_absolute(dump)
         get_window().content_scale_size = Vector2i(1728,864)
+        challenge = "--challenge" in args
+        if challenge:
+            for index in 4:
+                var source = actors[index].driver.rig.duplicate()
+                add_child(source)
+                if not bind_animation(index,source):
+                    push_error("Cannot bind external Skeleton3D")
+                    get_tree().quit(1)
+                    return
         for c in 4:
             if "--cut" in args and CUTS[c]!=args[args.find("--cut")+1]: continue
             cut = c
-            for f in 97:
+            if "--details" in args:
+                camera.position = Vector3(-3.43,2.05+[1.48,1.41,.73,1.21][c],5)
+                camera.size = .46
+                if c==2:
+                    camera.position.x = -2.07
+            for f in (32 if challenge else 97):
+                if "--details" in args and f>0: break
+                if "--preview" in args and f!=73: continue
                 frame = f
+                if c==1 and not challenge and "--details" not in args:
+                    for index in 4:
+                        set_button(index,5,f<14 or f>=80)
+                        set_button(index,4,f<23 or f>=70)
+                        set_button(index,3,f<32 or f>=60)
                 for i in 4: update_actor(i)
                 if DisplayServer.get_name()!="headless":
                     await RenderingServer.frame_post_draw
@@ -225,6 +344,10 @@ func _input(e):
     if e.keycode in [KEY_1,KEY_2,KEY_3,KEY_4]:
         cut = e.keycode-KEY_1
         frame = 0
+    if cut==1 and e.keycode in [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B,KEY_N]:
+        var slot = [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B,KEY_N].find(e.keycode)
+        for index in actors.size():
+            set_button(index,slot,actors[index].button_goals[slot]>.5)
     if e.keycode in [KEY_L,KEY_R]:
         var j = int(e.keycode==KEY_R)
         for actor in actors:

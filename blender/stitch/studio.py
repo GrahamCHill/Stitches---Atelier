@@ -74,6 +74,9 @@ class STITCH_OT_studio(bpy.types.Operator):
             from .live_blocks import draft
             from .block_finish import PALETTE
             self.data=draft(self.block,round(high-low,5))
+            self.data["atlas_size"]=int(ctx.scene.stitch.atlas_size)
+            if self.block=="JACKET":
+                self.data["front"]=ctx.scene.stitch.jacket_front
             self.obj.name="Atelier | "+self.block.title()
             self.obj.active_material.diffuse_color=(*PALETTE[self.block],1.)
         self.step = self.data.setdefault("spacing",ctx.scene.stitch.spacing/1000)
@@ -126,18 +129,27 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.sim,_ = settle(self.data,self.tree,self.obj.location)
         if hasattr(self.sim,"trim"):
             self.control="Zip closed" if self.sim.cut=="JACKET" else "Pocket opening"
+            if hasattr(getattr(self.sim,"zip",None),"fastened"):
+                self.control="Button 1"
+                for j in range(1,7):
+                    name=f"Button {j}"
+                    if name not in self.obj:
+                        self.obj[name]=1.
+                        self.obj.id_properties_ui(name).update(min=0.,max=1.)
             if self.control not in self.obj:
                 self.obj[self.control]=1. if self.sim.cut=="JACKET" else .25
                 self.obj.id_properties_ui(self.control).update(min=0.,max=1.,soft_min=0.,soft_max=1.)
             self.read_control()
         self.write_joined(self.sim.weld)
         self.update_surface()
-        self.note="Block fitted   /   A animates"
+        self.note="1-6 toggle buttons   /   K keys selection" if self.control and self.control.startswith("Button ") else "Block fitted   /   A animates"
 
     def read_control(self):
         if self.control:
             value=min(1.,max(0.,float(self.obj[self.control])))
-            if self.control=="Zip closed":
+            if self.control.startswith("Button "):
+                self.sim.zip.fastened[:]=[float(self.obj[f"Button {j}"]) for j in range(1,7)]
+            elif self.control=="Zip closed":
                 self.sim.zip.closed=value
             else:
                 self.sim.pocket_open=value
@@ -586,6 +598,15 @@ class STITCH_OT_studio(bpy.types.Operator):
         if key=='ESC':
             self.cancel(ctx)
             return {'FINISHED'}
+        numbers=("ONE","TWO","THREE","FOUR","FIVE","SIX")
+        if self.control and self.control.startswith("Button ") and key in numbers:
+            self.control="Button "+str(numbers.index(key)+1)
+            self.obj[self.control]=float(self.obj[self.control]<.5)
+            self.read_control()
+            for _ in range(4): self.sim.advance()
+            self.update_surface()
+            self.note="1-6 toggle from hem to neck. K keys selected button"
+            return {'RUNNING_MODAL'}
         if key in {"ONE","TWO"} and hasattr(self.sim,"loads"):
             j = int(key=="TWO")
             self.sim.loaded[j] = not self.sim.loaded[j]

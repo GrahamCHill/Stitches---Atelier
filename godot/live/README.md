@@ -10,7 +10,26 @@ The four original outfit DAT files contain rest vertices, normals, triangle indi
 
 Press **B** in the main scene. Select **1** hoodie, **2** jacket, **3** cargo trousers or **4** dress. **Space** pauses playback. **Esc** returns. The three views share the same mesh. Each row contains two builds, with the front, side and back shown together for each build.
 
-The fitting room plays 97 recorded body and garment poses at 20 samples per second. It applies the torso ease limit and cargo load response in GDScript on each step. Zip motion and opening widths come from the recording. This mode is separate from the main scene's procedural animation. Include the block*.dat and *_block.dat files in exports.
+The four block files each hold one rest avatar, joint centres and four fitted rest garments. The scene reads a Skeleton3D pose every step. A spring and edge solver adds gravity and inertial displacement to skinned targets. Hip and waist constraints act on the dress and each pocket has its own load spring. The preview generates walk and run rotations in code. The jacket uses an overlapping button front. Press **Z X C V B N** to toggle its six fasteners from hem to collar, or call `set_button(avatar_index, button_index, fastened)` with zero-based indices. The pocket openings use their fitted widths. The separate legacy stride scene still uses sampled targets.
+
+### Drive a fitted outfit from your own animation
+
+Instance `blocks.tscn` and bind an avatar after the scene is ready. Play any AnimationPlayer or AnimationTree clip on the source skeleton. The first argument selects a mannequin from 0 to 3. Select the garment with `cut` from 0 (hoodie) through 3 (dress).
+
+```gdscript
+func _ready():
+    var room = $Blocks
+    room.cut = 3
+    var source: Skeleton3D = $Character/Skeleton3D
+    if not room.bind_animation(0, source, {"pelvis": "Hips", "neck": "Neck"}):
+        push_error("Check the skeleton name mapping")
+        return
+    $Character/AnimationPlayer.play("Walk")
+```
+
+Map any other differing names too. The expected names are pelvis, spine-2, neck and, for each prefix l- and r-, upper-leg, knee, ankle, shoulder and elbow. Use matching proportions and A-pose in metres, Y up, facing +Z. The scene samples skeleton-local joint transforms and retains its own three camera views. Apply node-level locomotion to the parent in a game. Name mapping alone cannot retarget a different rest pose or fit another mesh. The solver constrains motion around skinned targets. It has no general triangle collision or self-collision pass at runtime. Verify new animations for clipping, especially deep bends and crossed limbs.
+
+The gallery advances at a nominal 50 ms step. Interactive speed depends on hardware. Include all *.dat files in exports. The separate headless test binds a second Skeleton3D per avatar and drives turns, knee bends and jumps without using the preview gait. Run `python build.py all` from the repository to audit both motion sets with Blender.
 
 In cargo mode, **L** and **R** remove or replace independent 200 g and 750 g test weights. Each pouch uses thigh acceleration projected along its height, gravity and a damped spring to stretch the outer panel. The backing stays sewn to the thigh. Load is a gameplay parameter independent of prop volume. The item is constrained inside the cavity, with no free rigid-body tumbling or automatic pickup.
 

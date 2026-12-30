@@ -20,6 +20,7 @@ SKIRTS = {'SKIRT', 'FLUTE', 'BIAS'}
 
 
 class StitchSettings(bpy.types.PropertyGroup):
+    atlas_size: EnumProperty(name="Fabric texture", items=[("2048","2K","Standard"),("4096","4K","Detailed stitching and printing")],default="2048")
     print_image: PointerProperty(name="Stamp image",type=bpy.types.Image)
     print_width: FloatProperty(name="Print width",subtype='DISTANCE',default=.14,min=.005,max=2.)
     print_angle: FloatProperty(name="Rotation",subtype='ANGLE',default=0.)
@@ -69,6 +70,9 @@ class StitchSettings(bpy.types.PropertyGroup):
                                           default=(.74,.74,.74),min=.4,max=1.5)
     folder: bpy.props.StringProperty(name="Output folder", subtype='DIR_PATH', default="//physics")
     resolution: EnumProperty(name="Bake size", items=[(str(i),str(i),"") for i in (256,512,1024,2048)], default="1024")
+    jacket_front: EnumProperty(name="Jacket front",items=[
+        ('BUTTONS','Button placket','Overlapping fronts with six fasteners'),
+        ('ZIP','Zip','Continuous slider')],default='BUTTONS')
     cargo_left: PointerProperty(name="Left item", type=bpy.types.Object, poll=lambda self, obj: obj.type == 'MESH')
     cargo_right: PointerProperty(name="Right item", type=bpy.types.Object, poll=lambda self, obj: obj.type == 'MESH')
     mass_left: FloatProperty(name="Left kg", min=.001, max=1., default=.2)
@@ -372,6 +376,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         ui.operator('stitch.studio',icon='MOD_CLOTH').block='FREE'
         box=ui.box()
         box.label(text="Fit a live block")
+        box.prop(s,"jacket_front")
+        box.prop(s,"atlas_size")
         box.prop(s,'body',text="Avatar")
         grid=box.grid_flow(columns=2,align=True)
         for style,label in [('HOODIE','Hoodie'),('JACKET','Jacket'),('CARGO','Cargo trousers'),('DRESS','Dress')]:
@@ -386,7 +392,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         header,printing = ui.panel("atelier_print",default_closed=True)
         header.label(text="Design stamp   /   T in studio")
         if printing:
-            printing.template_ID(s,"print_image",open="image.open")
+            printing.operator("stitch.stamp_file",text="Load PNG, SVG or image")
+            printing.template_ID(s,"print_image")
             if not s.print_image:
                 printing.prop(s,"print_color")
             for prop in ("print_width","print_angle","print_opacity"):
@@ -460,8 +467,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-from . import wardrobe, footwear, board, studio
-classes = (studio.STITCH_OT_studio, board.STITCH_OT_board,) + footwear.classes + wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+from . import wardrobe, footwear, board, studio, stamps
+classes = (stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + footwear.classes + wardrobe.classes + shell.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

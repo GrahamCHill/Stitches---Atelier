@@ -31,13 +31,15 @@ Press **A** to animate, **Space** to pause and **Esc** to keep the current mesh.
 
 **Jacket and cargo controls**
 
+Choose **Jacket front** before fitting. **Button placket** adds a scaled 30 mm overlap, an underlap and six fasteners. Press **1–6** from hem to collar to release or refasten each one, then **K** to key the selected button. Each state is stored independently on the garment. Select **Zip** for a continuous closure.
+
 Use **Left / Right** to move the zipper or expand the pocket openings by 10 percentage points. Hold **Shift** for one-point changes. Press **K** to key the value at the current frame. The garment stores these values under **Zip closed** or **Pocket opening** in Object Properties. Start the live solver at the rest pose and use **A** for playback. Leaving the studio preserves the current surface. The control keys alone do not bake the simulation.
 
-The jacket has two separate front pieces with a moving pull. The zipper keeps the edges together below the slider and releases them above it. It stays connected at the bottom. The cargo pouches have a backing, an outer sheet and three gussets. Their top edge is open, and both pouches expand together. They follow the thigh fabric. The dress belt and buckle are printed. A waist constraint follows the torso. Below the belt, the dress tracks the width of each hip independently and releases toward the hem, leaving room for a forward stride.
+The zip jacket has two separate front pieces with a moving pull. The zipper keeps the edges together below the slider and releases them above it. It stays connected at the bottom. The cargo pouches have a backing, an outer sheet and three gussets. Their top edge is open, and both pouches expand together. They follow the thigh fabric. The dress belt and buckle are printed. A waist constraint follows the torso. Below the belt, the dress tracks the width of each hip independently and releases toward the hem, leaving room for a forward stride.
 
 Open **Cargo pocket contents** before fitting cargo trousers. Select a mesh and mass for either side. The studio creates a linked miniature within a 6 mm reference radius so the source stays untouched. **1** and **2** remove or replace the left and right loads. Play the simulation to see the fabric stretch and recover. Each load sits in a constrained seat inside its pouch. Loose rigid bodies and automatic pickup are unsupported.
 
-In Godot press **B** for the four-body fitting room, then **1–4** to switch outfits. **L** and **R** toggle the cargo test loads. This scene uses recorded cloth and body motion with runtime pocket springs and a moving waist limit. [Godot controls and prop API](godot/live/README.md#four-body-fitting-room).
+In Godot press **B** for the four-body fitting room, then **1–4** to switch outfits. **L** and **R** toggle the cargo test loads. The fitting room drives the four rest garments from Skeleton3D poses with live cloth offsets, pocket springs and a moving waist limit. [Connect your own animation](godot/live/README.md#drive-a-fitted-outfit-from-your-own-animation). [Godot controls and prop API](godot/live/README.md#four-body-fitting-room).
 
 [Walk and run checks for the four live blocks](docs/live-block-motion.csv) cover 97 frames for each of 16 garment and avatar combinations. The renders use the same welded vertices as the checks. The contrasting base layers are mannequin materials. The four builds are A (1.81 m, athletic male), B (1.68 m, medium female), C (1.87 m, fuller male) and D (1.60 m, fuller female). The hood rim uses the head profile. The dress uses a softer guide near the lower edge so individual folds can move between steps.
 
@@ -82,9 +84,9 @@ In Object Mode, set **Avatar** to an upright, front-facing mesh and choose **Ope
 - **A** advances the Blender timeline along with cloth simulation. Press it again to hold the pose while the cloth settles. **Space** pauses the simulation. **Period** steps the solver. Start on the character's rest pose. Reopen saved patterns at the original starting pose.
 - Self-contact uses vertex-to-triangle proximity. Avatar collision uses evaluated geometry and face intersection checks. Keep the avatar topology stable for motion tracking. The preview can still miss fast crossings, tightly folded layers and narrow features. The brushes affect the live solver and do not generate animation keys or engine constraints.
 
-For printed artwork, open **Design stamp** in the sidebar before entering the studio. Choose an image with transparency or leave the image empty for the mountain emblem. Set width, rotation and opacity. After finalizing the pattern and joining the seams, press **T** and click the surface in the 3D view. Repeat for additional prints. Orbit to print the back. Use Material Preview or Texture color in Solid shading to inspect the result.
+For printed artwork, open **Design stamp** in the sidebar before entering the studio. Choose **Load PNG, SVG or image** for packed artwork or leave the image empty for the mountain emblem. Set width, rotation and opacity. After finalizing the pattern and joining the seams, press **T** and click the surface in the 3D view. Repeat for additional prints. Orbit to print the back. Use Material Preview or Texture color in Solid shading to inspect the result.
 
-The tool packs a 2048 × 2048 base-color texture in the Blender file. Prints share the fabric UVs and follow the simulation without extra geometry. The stamp is rasterized. Save a copy before printing and avoid changing the pattern layout afterward, since that can move the UVs. Use the multi-panel board below for a separate Blender Cloth workflow.
+Select **Fabric texture** before fitting a live block for a 2K or 4K packed base-colour map. SVG stamps use Blender’s SVG importer and rasterize filled shapes. Convert text and strokes to paths first. The importer crops to the drawing bounds. Use a transparent PNG for gradients, masks or filters. Prints share the fabric UVs and follow the simulation without extra geometry. The stamp is rasterized. Save a copy before printing and avoid changing the pattern layout afterward, since that can move the UVs. Use the multi-panel board below for a separate Blender Cloth workflow.
 
 ### Design from flat patterns
 
@@ -228,6 +230,19 @@ Run `python godot/tools/audit_all.py` to repeat the [frame-by-frame intersection
 Use **F** to toggle a crosswind in the live cloth scene.
 
 </details>
+
+## Native render comparisons
+
+[Native gallery tool](tools/native_gallery.py) draws the same posed triangles from the front, side and back. The raylib path uses its mesh and material API. The SDL2 and SDL3 paths each create a native window and OpenGL context and use the same desktop OpenGL renderer. These are render checks for a Godot simulation sample. They do not run the cloth solver in SDL or raylib.
+
+From the repository root, install NumPy, Pillow, raylib and PyOpenGL in a local Python environment. Point the SDL commands at your own shared libraries. The tool needs a graphics context and writes to `artifacts`.
+
+```powershell
+godot --headless --path godot/live res://blocks.tscn -- --blocks-test "$PWD/frames/realtime"
+python tools/native_gallery.py raylib frames/realtime
+python tools/native_gallery.py SDL2 frames/realtime C:/SDL2/SDL2.dll
+python tools/native_gallery.py SDL3 frames/realtime C:/SDL3/SDL3.dll
+```
 
 ## Local build
 

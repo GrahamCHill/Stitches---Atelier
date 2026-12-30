@@ -2,9 +2,10 @@
 """UV finishes for editable live pattern blocks."""
 import bpy
 import numpy as np
+from .textile import topstitch, yarn
 
-PALETTE={'HOODIE':(.055,.38,.4),'JACKET':(.73,.275,.12),
-         'CARGO':(.34,.405,.232),'DRESS':(.63,.14,.273)}
+PALETTE={'HOODIE':(.085,.158,.222),'JACKET':(.49,.194,.084),
+         'CARGO':(.258,.316,.185),'DRESS':(.49,.101,.19)}
 
 
 def finish(obj,data):
@@ -19,11 +20,11 @@ def finish(obj,data):
     nodes.active=node
     mat.node_tree.links.new(node.outputs['Color'],shader.inputs['Base Color'])
     shader.inputs['Roughness'].default_value=.82
-    size=2048
+    size=int(data.get("atlas_size",2048))
     rows=(len(data['pieces'])+1)//2
     canvas=np.ones((size,size,4),dtype='f')
     base=np.asarray(mat.diffuse_color[:3])
-    ink=np.array([.99,.815,.50])
+    ink=np.array([.81,.627,.375])
     for i,p in enumerate(data['pieces']):
         w,h=size//2,size//rows
         # Recover the local cutting plane from the packed UV tile.
@@ -74,13 +75,19 @@ def finish(obj,data):
             band(z+.269,.002,ink)
             dye(z>.181-.25*u,base*.6)
             if i!=1:
-                dye(u<.014,base*.26)
-                dye((u<.004)&((z%.005)<.003),ink)
+                if data.get("front")=="BUTTONS":
+                    dye(u<.033,base*.73)
+                    band(u-.031,.0014,base*.34)
+                    dye((abs(u-.028)<.001)&((z%.005)<.0035),base*1.42)
+                else:
+                    dye(u<.014,base*.26)
+                    dye((u<.004)&((z%.005)<.003),ink)
 
                 welt=(z>-.21)&(z<-.05)&(abs(u-.17-.46*z)<.011)
                 dye(welt,base*.38)
                 dye(welt&(abs(u-.17-.46*z)<.006),base*.65)
-                dye((x>.055)&(x<.155)&(abs(z-.075)<.006),ink)
+                dye((x>.055)&(x<.155)&(abs(z-.075)<.006),base*.45)
+                dye((x>.056)&(x<.154)&(abs(z-.072)<.001),ink*.8)
             cuff=(u>.30)&(z>-.23)
             dye(cuff&(u-.72*z>.514),base*.42)
             dye(cuff&(abs(u-.72*z-.515)<.004),ink)
@@ -91,10 +98,21 @@ def finish(obj,data):
                 mask=(z>-.26)&(z<-.112)&(u<.093-.36*(z+.112))
                 dye(mask,base*.77)
                 dye(mask&(u<.089-.36*(z+.112))&(z<-.116),base*1.1)
-                dye((abs(u-.064)<.003)&(z>.068)&(z<.194),ink)
+                # Curved braided drawcords, inset eyelets and aglets.
+                d=u-.064-.003*np.sin((z-.19)*39)
+                fall=(z>.066)&(z<.19)
+                c*=1-(.56*fall*np.exp(-((d-.0015)/.005)**2))[:,:,None]
+                cord=(abs(d)<.0033)&fall
+                braid=.76+.16*np.cos((z+d)*2030)+.08*np.sin((z-d)*2330)
+                shade=(.43+.57*np.sqrt(np.maximum(0,1-(d/.0034)**2)))*braid
+                c[cord]=(shade[:,:,None]*np.array([.57,.63,.64]))[cord]
+                dye((abs(d)<.0036)&(z>.064)&(z<.075),ink*.74)
                 hardware(.064,.19,.008)
-        c*=1+.022*np.sin((x+z)*1550)[:,:,None]
+                dye((u-.064)**2+(z-.19)**2<.004**2,base*.38)
+        topstitch(c,pts,lo,span,style)
+        c *= (1+.016*np.sin((x+z)*1550)+.012*np.sin(x*205)*np.cos(z*122))[:,:,None]
     node.image=bpy.data.images.new("Atelier | "+style,size,size,alpha=True)
     node.image.pixels.foreach_set(np.clip(canvas,0,1).ravel())
     node.image.update()
     node.image.pack()
+    yarn(mat,shader,node)
