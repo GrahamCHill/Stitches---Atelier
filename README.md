@@ -4,7 +4,7 @@
 
 Design clothing in Blender from a flat pattern or fit a preset to a character. Sew panels, add pockets and working closures, then simulate the fabric and prepare a game mesh. The separate Godot project demonstrates cloth in motion.
 
-[Install](#downloads) · [Live pattern studio](#live-pattern-studio) · [Fit a jacket](#fit-a-jacket) · [Draft a dress](#draft-a-dress) · [Blender reference](docs/blender-guide.md) · [Godot](#godot-live-cloth) · [Build](#local-build)
+[Install](#downloads) · [Fitting room](#fitting-room) · [Live pattern studio](#live-pattern-studio) · [Fit a jacket](#fit-a-jacket) · [Draft a dress](#draft-a-dress) · [Blender reference](docs/blender-guide.md) · [Godot](#godot-live-cloth) · [Build](#local-build)
 
 ## Downloads
 
@@ -14,6 +14,47 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 | --- | --- | --- |
 | **Stitches-Atelier-Blender-4.2.2.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitches — Atelier. |
 | **Stitches-Atelier-Godot-4.2.2.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
+
+The raylib and SDL client bundle is available from the **Stitches-Atelier-Native** Actions artifact or via `python build.py native`. See [native setup](tools/LIVE.md).
+
+## Fitting room
+
+![Hoodie, button jacket, cargo trousers and belted dress walking and running from the front, side and back in Godot](docs/media/fitting-room.gif)
+
+Each row shows two outfits. Read each group from left to right for front, side and back. The animation uses the live Godot fitting room, with a different body in each quadrant.
+
+### Compare the four runtimes
+
+Open a recording to see **all four body types in each outfit**. The jacket fasteners release and close during the stride. The close-ups show the actual game meshes on avatar A, including the hood seam, drawcords, raised pocket edges and wraparound belt.
+
+| Runtime | Walk to run · 16 combinations | Front, side and back · 12 close-ups |
+| --- | --- | --- |
+| Godot 4.5.1 | [Watch GIF](docs/media/Godot-fitting.gif) | [Inspect meshes](docs/media/Godot-fitting.jpg) |
+| raylib | [Watch GIF](docs/media/raylib-fitting.gif) | [Inspect meshes](docs/media/raylib-fitting.jpg) |
+| SDL2 with OpenGL | [Watch GIF](docs/media/SDL2-fitting.gif) | [Inspect meshes](docs/media/SDL2-fitting.jpg) |
+| SDL3 with OpenGL | [Watch GIF](docs/media/SDL3-fitting.gif) | [Inspect meshes](docs/media/SDL3-fitting.jpg) |
+
+[![Godot close-ups of the hood, button front, cargo pouches and wraparound belt](docs/media/Godot-fitting.jpg)](docs/media/Godot-fitting.jpg)
+
+**In-game detail**
+
+[![Godot game geometry under a side light showing the cord ends, button front, raised cargo pocket and fitted belt](docs/media/game-trim.jpg)](docs/media/game-trim.jpg)
+
+The close camera uses the same Godot garment geometry as the walk and run. Capture it with `godot --path godot/live --resolution 1728x864 res://blocks.tscn -- --blocks-test "$PWD/frames/MacroCCD" --details`. Use `--angles` in place of `--details` for the three-view comparison.
+
+### Tailoring studies
+
+[![Blender Cycles studies of the cord ends and eyelets, button placket, cargo welt and continuous dress belt](docs/media/tailoring.jpg)](docs/media/tailoring.jpg)
+
+These Blender Cycles renders use denser stitching, braided cords and fibre shading for inspection. The game versions use lighter meshes attached to the moving garment triangles. The dress belt wraps around the entire waist, including a lining, two keepers and a buckle.
+
+<details>
+<summary>Inspect the rear hood seam in Blender</summary>
+
+![Rear three-quarter view of the rounded crown and stitched centre seam](docs/media/hood-rear.jpg)
+
+</details>
+
 
 ## Blender gallery
 
@@ -35,7 +76,7 @@ Choose **Jacket front** before fitting. **Button placket** adds a scaled 30 mm o
 
 Use **Left / Right** to move the zipper or expand the pocket openings by 10 percentage points. Hold **Shift** for one-point changes. Press **K** to key the value at the current frame. The garment stores these values under **Zip closed** or **Pocket opening** in Object Properties. Start the live solver at the rest pose and use **A** for playback. Leaving the studio preserves the current surface. The control keys alone do not bake the simulation.
 
-The zip jacket has two separate front pieces with a moving pull. The zipper keeps the edges together below the slider and releases them above it. It stays connected at the bottom. The cargo pouches have a backing, an outer sheet and three gussets. Their top edge is open, and both pouches expand together. They follow the thigh fabric. The dress belt and buckle are printed. A waist constraint follows the torso. Below the belt, the dress tracks the width of each hip independently and releases toward the hem, leaving room for a forward stride.
+The zip jacket has two separate front pieces with a moving pull. The zipper keeps the edges together below the slider and releases them above it. It stays connected at the bottom. The cargo pouches have a backing, an outer sheet and three gussets. Their top edge is open, and both pouches expand together. They follow the thigh fabric. The Blender pattern preview uses a printed belt. The game fitting room adds a separate belt mesh. A waist constraint follows the torso. Below the belt, the dress tracks the width of each hip independently and releases toward the hem, leaving room for a forward stride.
 
 Open **Cargo pocket contents** before fitting cargo trousers. Select a mesh and mass for either side. The studio creates a linked miniature within a 6 mm reference radius so the source stays untouched. **1** and **2** remove or replace the left and right loads. Play the simulation to see the fabric stretch and recover. Each load sits in a constrained seat inside its pouch. Loose rigid bodies and automatic pickup are unsupported.
 
@@ -190,12 +231,15 @@ To reproduce the footage, run `blender -b --factory-startup --python-exit-code 1
 
 Run the Godot project with **F5**. Press **G** for walking and running, **1–3** for the front, side and back views, and **Space** to pause. Press **Tab** for the separate [footwear studio](godot/live/README.md#footwear-studio), then **1–6** to switch styles.
 
+Press **B** for the [new fitting room gallery](#fitting-room). The separate footwear and motion scenes below use the earlier garment models.
+
+<details>
+<summary>Footwear, legacy walk cycles and additional motion tests</summary>
+
 ![Four live outfits walking and running with layered footwear, from front, side and back](docs/media/live-walk.gif)
 
 The walk and run cycles combine sampled poses with live secondary motion. See the [locomotion notes](godot/live/README.md#walking-and-running) for the test scope and capture commands.
 
-<details>
-<summary>Footwear studio and additional motion tests</summary>
 
 ![Godot footwear studio with both runners and enlarged foot details](docs/media/godot-footwear.jpg)
 
@@ -248,7 +292,20 @@ Each window cycles through HOODIE, JACKET, CARGO and DRESS. Use `--outfit JACKET
 
 To drive a different animation, instantiate `live_cloth.Actor(index)` from the tools directory, call `reset(cut)` on a cut change and supply `step(cut, seconds, pose)` at 50 ms intervals. The returned arrays contain body vertices, clothing vertices and load centres. Pose is a NumPy array shaped (13,4,4) of global pose times inverse bind transforms in metres, Y up. Use pelvis, spine, neck, then thigh, knee, ankle, shoulder and elbow for each side in fitting-room order. Keep the corresponding rest rig and proportions.
 
-Contact tests project vertices onto nearby moving body and non-neighbour fabric faces. Narrow folds, edge-only crossings and motion beyond the discrete detection band can escape correction. Button seating has a separate rigid contact constraint. The gallery advances one fixed step at a time. Rendering four actors from three angles can run substantially slower than the 20 fps encoded playback.
+### Collision and performance
+
+The Windows x64 fitting room uses a shared C++ kernel for swept vertex-to-triangle tests against moving body and cloth geometry. The belt and other decorative meshes follow the solved cloth. Button seating has a separate constraint. Coplanar sliding, edge-only impacts and high-speed rotation can still clip. Without a compatible library the fallback uses discrete contacts. See [kernel build instructions](tools/LIVE.md).
+
+The target is one physics step every **50 ms**. This local Windows test used an RTX 3060, four bodies, three views each and a 1600 × 800 window. Times include simulation and drawing, with capture and frame pacing disabled. Each cell gives the mean and 95th percentile in milliseconds across 95 updates after two warm-up steps. These are measurements of the fitting room on one machine.
+
+| Runtime | Hoodie | Jacket | Cargo | Dress |
+| --- | ---: | ---: | ---: | ---: |
+| Godot | 32.4 / 37.7 | 41.9 / 46.7 | 39.1 / 44.5 | 40.0 / 47.4 |
+| raylib | 23.3 / 25.1 | 23.6 / 26.7 | 27.3 / 32.8 | 34.4 / 37.3 |
+| SDL2 | 20.7 / 22.9 | 21.6 / 23.9 | 28.9 / 34.1 | 36.1 / 39.9 |
+| SDL3 | 21.9 / 24.8 | 22.8 / 26.2 | 31.2 / 43.5 | 37.4 / 42.2 |
+
+Use `--bench` with the native commands above or run `godot --path godot/live --resolution 1600x800 res://blocks.tscn -- --bench`. The GIFs are downsampled for the README. The [gallery encoder](tools/media/fitting_room.py) documents the capture folders and generates the stills, videos and GIFs. The 97-frame walk and run audit found no sampled body crossings or non-neighbour cloth intersections on the 16 combinations per runtime. The three native captures matched byte for byte on pose and clothing coordinates, so they shared one geometry audit. A separate check compared the complete belt mesh with the moving dress triangles on every pose. To audit the band independently, run `blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_belt.py -- frames/test` after generating a full capture.
 
 
 The [static comparison tool](tools/native_gallery.py) remains available for rendering saved audit frames. For studio close-ups, run `blender -b --factory-startup -P blender/examples/tailoring_macros.py` from the source root. These Cycles studies add high-resolution thread, trim and hardware geometry for close inspection.
@@ -262,7 +319,7 @@ Run these commands from the repository root with Python 3.11 or newer. Install o
 | `python build.py native` | Python | Native client sources and rest assets ZIP |
 | `python build.py blender` | Blender 5.1.2 | Blender extension ZIP |
 | `python build.py godot` | Godot 4.5.1 | Live cloth project ZIP |
-| `python build.py` | Both | Both ZIPs after all checks pass |
+| `python build.py` | Both | Blender, Godot and native ZIPs after all checks pass |
 
 ## Source layout
 
@@ -284,7 +341,7 @@ Run example scripts from the repository root so they can find local scenes and c
 
 The repository owner handles all Git commits and pushes. Coding agents leave their edits unstaged for review and follow [AGENTS.md](AGENTS.md).
 
-[GitHub Actions](.github/workflows/build.yml) tests both packages on pushes, pull requests and manual runs. After a successful build on a push to `main` or a manual run on `main`, the workflow publishes both ZIPs under the version in the [Blender manifest](blender/stitch/blender_manifest.toml). Existing releases stay unchanged. To publish updated files, the owner must bump the manifest version before pushing.
+[GitHub Actions](.github/workflows/build.yml) builds three archives and tests Blender and Godot on pushes, pull requests and manual runs. After a successful build on a push to `main` or a manual run on `main`, the workflow publishes the Blender and Godot ZIPs under the version in the [Blender manifest](blender/stitch/blender_manifest.toml). Existing releases stay unchanged. To publish updated files, the owner must bump the manifest version before pushing.
 
 Downloads from the Actions page include an extra outer ZIP. Extract it once to get the same package provided directly on the Releases page.
 

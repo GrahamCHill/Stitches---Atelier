@@ -60,11 +60,13 @@ def finish(obj,data):
             dye(z<-.665,base*.65)
             band(z+.666,.003,ink)
             band(z+.684,.0015,ink)
-            dye(abs(z+.164)<.027,base*.45)
-            band(abs(z+.164)-.023,.0018,ink)
+            if not data.get("mesh_trim"):
+                dye(abs(z+.164)<.027,base*.45)
+                band(abs(z+.164)-.023,.0018,ink)
             if not i:
-                dye((u<.033)&(abs(z+.164)<.019),ink)
-                dye((u<.026)&(abs(z+.164)<.013),base*.46)
+                if not data.get("mesh_trim"):
+                    dye((u<.033)&(abs(z+.164)<.019),ink)
+                    dye((u<.026)&(abs(z+.164)<.013),base*.46)
                 band(z-.145-.112*u/.095,.004,ink)
             sleeve=(u>.24)&(z<.10)&(z>-.096)
             dye(sleeve&(u-.866*z>.326),base*.6)
@@ -86,8 +88,9 @@ def finish(obj,data):
                 welt=(z>-.21)&(z<-.05)&(abs(u-.17-.46*z)<.011)
                 dye(welt,base*.38)
                 dye(welt&(abs(u-.17-.46*z)<.006),base*.65)
-                dye((x>.055)&(x<.155)&(abs(z-.075)<.006),base*.45)
-                dye((x>.056)&(x<.154)&(abs(z-.072)<.001),ink*.8)
+                if not data.get("mesh_trim"):
+                    dye((x>.055)&(x<.155)&(abs(z-.075)<.006),base*.45)
+                    dye((x>.056)&(x<.154)&(abs(z-.072)<.001),ink*.8)
             cuff=(u>.30)&(z>-.23)
             dye(cuff&(u-.72*z>.514),base*.42)
             dye(cuff&(abs(u-.72*z-.515)<.004),ink)
@@ -98,17 +101,18 @@ def finish(obj,data):
                 mask=(z>-.26)&(z<-.112)&(u<.093-.36*(z+.112))
                 dye(mask,base*.77)
                 dye(mask&(u<.089-.36*(z+.112))&(z<-.116),base*1.1)
-                # Curved braided drawcords, inset eyelets and aglets.
-                d=u-.064-.003*np.sin((z-.19)*39)
-                fall=(z>.066)&(z<.19)
-                c*=1-(.56*fall*np.exp(-((d-.0015)/.005)**2))[:,:,None]
-                cord=(abs(d)<.0033)&fall
-                braid=.76+.16*np.cos((z+d)*2030)+.08*np.sin((z-d)*2330)
-                shade=(.43+.57*np.sqrt(np.maximum(0,1-(d/.0034)**2)))*braid
-                c[cord]=(shade[:,:,None]*np.array([.57,.63,.64]))[cord]
-                dye((abs(d)<.0036)&(z>.064)&(z<.075),ink*.74)
-                hardware(.064,.19,.008)
-                dye((u-.064)**2+(z-.19)**2<.004**2,base*.38)
+                if not data.get("mesh_trim"):
+                    # Curved braided drawcords, inset eyelets and aglets.
+                    d=u-.064-.003*np.sin((z-.19)*39)
+                    fall=(z>.066)&(z<.19)
+                    c*=1-(.56*fall*np.exp(-((d-.0015)/.005)**2))[:,:,None]
+                    cord=(abs(d)<.0033)&fall
+                    braid=.76+.16*np.cos((z+d)*2030)+.08*np.sin((z-d)*2330)
+                    shade=(.43+.57*np.sqrt(np.maximum(0,1-(d/.0034)**2)))*braid
+                    c[cord]=(shade[:,:,None]*np.array([.57,.63,.64]))[cord]
+                    dye((abs(d)<.0036)&(z>.064)&(z<.075),ink*.74)
+                    hardware(.064,.19,.008)
+                    dye((u-.064)**2+(z-.19)**2<.004**2,base*.38)
         topstitch(c,pts,lo,span,style)
         c *= (1+.016*np.sin((x+z)*1550)+.012*np.sin(x*205)*np.cos(z*122))[:,:,None]
     node.image=bpy.data.images.new("Atelier | "+style,size,size,alpha=True)

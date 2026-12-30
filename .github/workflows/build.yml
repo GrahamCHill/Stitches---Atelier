@@ -27,6 +27,8 @@ jobs:
           Expand-Archive godot.zip engine
           "BLENDER=$PWD/tools/$b/blender.exe" >> $env:GITHUB_ENV
           "GODOT=$PWD/engine/$g`_console.exe" >> $env:GITHUB_ENV
+      - name: Compile the shared cloth kernel
+        run: python tools/build_kernel.py
       - name: Build Blender extension and Godot project, then test both
         id: build
         run: python build.py
@@ -39,6 +41,12 @@ jobs:
         with:
           name: Stitches-Atelier-Godot
           path: artifacts/Stitches-Atelier-Godot-${{ steps.build.outputs.version }}.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stitches-Atelier-Native
+          path: artifacts/Stitches-Atelier-Native-${{ steps.build.outputs.version }}.zip
           if-no-files-found: error
 
   release:

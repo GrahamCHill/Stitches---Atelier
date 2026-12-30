@@ -105,7 +105,7 @@ for cut,color in PALETTE.items():
     mat = bpy.data.materials.new(cut)
     mat.diffuse_color = (*color,1)
     obj.data.materials.append(mat)
-    finish(obj,dict(draft(cut,1.81),front='BUTTONS'))
+    finish(obj,dict(draft(cut,1.81),front='BUTTONS',mesh_trim=True))
     im = mat.node_tree.nodes['Atelier print'].image
     im.file_format = 'PNG'
     im.filepath_raw = str(Path('frames',cut+'.png').resolve())

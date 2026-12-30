@@ -1,6 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Standalone fixed-step solver for the raylib and SDL clients. Y up, metres."""
 import numpy as np
+from kernel import lib
+import ctypes as ct
+
+if lib:
+    P,I=ct.c_void_p,ct.c_int
+    lib.seat.argtypes=[P,I,I,P,I,ct.c_float]
+    lib.relax.argtypes=[P,P,P,P,P,I,I]
+    lib.skin_points.argtypes=[P,P,I,P,P]
+    lib.relax.restype=lib.seat.restype=lib.skin_points.restype=None
 from scipy.spatial.transform import Rotation
 from native_gallery import arrays
 from cloth_contacts import Contacts, unit, dot
@@ -45,8 +54,18 @@ class Skin:
             idx=np.flatnonzero((w>0)&((i<3)|(side==(3 if i<8 else 8))))
             self.groups.append((idx,w[idx,None]))
 
+        self.map=np.concatenate([np.rec.fromarrays([idx,np.full(len(idx),j),w[:,0]],
+                                   dtype='i4,i4,f4') for j,(idx,w) in enumerate(self.groups)])
+
     def skin(self,pose,points=None):
         points=self.rest if points is None else points
+        if lib:
+            points=np.ascontiguousarray(points,'f')
+            pose=np.ascontiguousarray(pose,'f')
+            if pose.shape!=(13,4,4) or points.shape!=self.rest.shape:raise ValueError('Invalid skin data')
+            result=np.zeros_like(points)
+            lib.skin_points(points.ctypes.data,self.map.ctypes.data,len(self.map),pose.ctypes.data,result.ctypes.data)
+            return result
         result=np.zeros_like(points)
         for (idx,w),m in zip(self.groups,pose):
             if len(idx):
@@ -87,7 +106,7 @@ class Actor:
         if cut==3:f=1-smooth(.31,.57,v)
         if cut==1:f*=smooth(.01,.064,abs(u))
         f[trim:]=0.
-        self.free=f
+        self.free=f.astype("f")
 
     def gait(self,time):
         run=smooth(1.75,2.55,time)
@@ -117,6 +136,9 @@ class Actor:
         x[:,0]+=(self.meta['buttons']@self.opens)*.036*self.scale
         stride=(len(x)-self.trim)//6
         faces=self.meshes[2][1]
+        if lib:
+            lib.seat(x.ctypes.data,len(x),self.trim,faces.ctypes.data,faces.size,.0012*self.scale)
+            return x
         front=x[faces[faces[:,0]<self.trim]]
         for j in range(6):
             start=self.trim+j*stride
@@ -203,12 +225,15 @@ class Actor:
         self.velocity=.71*self.velocity-.33*self.offset+self.free[:,None]*(.055*(self.wind+[0,-9.81,0])*dt*dt+.19*inertia)
         x=(target+self.offset+self.velocity).astype('f')
         a,b=self.a,self.b
-        length=np.linalg.norm(target[a]-target[b],axis=1)
-        for _ in range(2):
-            d=x[b]-x[a]
-            correction=d*(.22*(1-length/np.maximum(1e-6,np.linalg.norm(d,axis=1))))[:,None]
-            np.add.at(x,a,correction*self.free[a,None])
-            np.add.at(x,b,-correction*self.free[b,None])
+        if lib:
+            lib.relax(x.ctypes.data,target.ctypes.data,a.ctypes.data,b.ctypes.data,self.free.ctypes.data,len(a),len(x))
+        else:
+            length=np.linalg.norm(target[a]-target[b],axis=1)
+            for _ in range(2):
+                d=x[b]-x[a]
+                correction=d*(.22*(1-length/np.maximum(1e-6,np.linalg.norm(d,axis=1))))[:,None]
+                np.add.at(x,a,correction*self.free[a,None])
+                np.add.at(x,b,-correction*self.free[b,None])
         x=target+limit(x-target,.014*self.free)
         if cut==3:
             if demo:self.fit(x,body)

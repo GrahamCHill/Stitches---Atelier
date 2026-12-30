@@ -16,6 +16,15 @@ out = repo / "artifacts"
 out.mkdir(exist_ok=True)
 
 
+def include_kernel(archive, prefix):
+    for name in ("atelier.cpp", "bridge.h", "deform.h", "build_kernel.py"):
+        archive.write(repo / "tools" / name, "tools/" + name)
+    for name in ("atelier.dll", "atelier.so"):
+        binary = repo / "godot/live" / name
+        if binary.exists():
+            archive.write(binary, prefix + name)
+
+
 def run(*args, marker=None, timeout=180):
     result = subprocess.run(args, cwd=work, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
@@ -71,6 +80,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 if f.suffix in {".gd", ".gdshader", ".dat", ".tscn", ".godot", ".md"} and f.is_file():
                     z.write(f, f.name)
             z.write(repo / "LICENSE", "LICENSE")
+            z.write(repo / "godot/live/atelier.gdextension", "atelier.gdextension")
+            include_kernel(z, "")
         with zipfile.ZipFile(demo) as z:
             z.extractall(work / "demo")
         base = [godot, "--headless", "--path", work / "demo"]
@@ -91,6 +102,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 "-P", repo / "godot/tools/check_blocks.py", "--", work / "samples",
                 marker="Verified block geometry", timeout=900)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
+                "-P", repo / "godot/tools/check_belt.py", "--", work / "samples",
+                marker="Belt clearance passed", timeout=180)
+            run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
                 "-P", repo / "godot/tools/check_blocks.py", "--", work / "bound", "--challenge",
                 marker="Verified block geometry", timeout=900)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
@@ -107,14 +121,15 @@ with tempfile.TemporaryDirectory() as tmp:
         native = work / f"Stitches-Atelier-Native-{version}.zip"
         with zipfile.ZipFile(native, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(repo / "LICENSE", "LICENSE")
+            include_kernel(z, "godot/live/")
             z.write(repo / "tools/LIVE.md", "README.md")
             for name in ("live_gallery.py", "native_gallery.py", "live_cloth.py",
-                         "cloth_contacts.py", "requirements-live.txt"):
+                         "kernel.py", "bound_trim.py", "game_trim.py", "cloth_contacts.py", "requirements-live.txt"):
                 src = repo / "tools" / name
                 if src.suffix == ".py":
                     compile(src.read_bytes(), name, "exec")
                 z.write(src, src.relative_to(repo))
-            for name in ("block0", "block1", "block2", "block3", "HOODIE_block",
+            for name in ("trim0", "trim1", "trim2", "trim3", "block0", "block1", "block2", "block3", "HOODIE_block",
                          "JACKET_block", "CARGO_block", "DRESS_block"):
                 src = repo / "godot/live" / (name + ".dat")
                 z.write(src, src.relative_to(repo))

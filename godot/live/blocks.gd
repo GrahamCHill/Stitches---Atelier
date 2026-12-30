@@ -13,6 +13,7 @@ var frame = 0
 var elapsed = 0.
 var paused = false
 var dump = ""
+var hardware = ShaderMaterial.new()
 var texture = StandardMaterial3D.new()
 var test = false
 
@@ -26,6 +27,7 @@ func load_actor(index):
     stream.data_array = file.get_buffer(file.get_length()-4).decompress(size,FileAccess.COMPRESSION_DEFLATE)
     var actor = {"tracks":[], "views":[], "pockets":[Pouch.new(),Pouch.new()], "props":[]}
     actor.driver = preload("res://block_rig.gd").new(self,read_array(stream).to_vector3_array(),HEIGHTS[index])
+    var trim_file = FileAccess.open('res://trim%d.dat'%index,FileAccess.READ)
     actor.external = false
     for i in 5:
         var faces = read_array(stream).to_int32_array()
@@ -46,6 +48,7 @@ func load_actor(index):
         track.uv = read_array(stream).to_vector2_array()
         track.reverse = read_array(stream).to_int32_array()
         track.trim = read_array(stream).to_int32_array()[0]
+        track.tails = preload('res://game_trim.gd').new(trim_file)
         track.contact = preload("res://fabric_contact.gd").new(track.count,track.faces,track.trim if i==2 else -1)
         track.solver = preload("res://block_cloth.gd").new(track,i-1,HEIGHTS[index])
         for j in track.remap.size():
@@ -59,9 +62,9 @@ func load_actor(index):
         pivot.rotation.y = [0,PI*.5,PI][side]
         add_child(pivot)
         var pair = []
-        for j in 2:
+        for j in 3:
             var model = MeshInstance3D.new()
-            model.material_override = texture
+            model.material_override = hardware if j==2 else texture
             pivot.add_child(model)
             pair.append(model)
         actor.views.append(pair)
@@ -198,7 +201,16 @@ func jacket_target(actor: Dictionary, track: Dictionary, height: float):
     working.points = x
     return actor.driver.skin(working)
 
-func update_actor(index):
+func update_all(count=4):
+    for i in count: sample_pose(i)
+    if count>1 and actors[0].tracks[0].contact_native:
+        var job = WorkerThreadPool.add_group_task(compute_actor,count,count,true)
+        WorkerThreadPool.wait_for_group_task_completion(job)
+    else:
+        for i in count: compute_actor(i)
+    for i in count: present_actor(i)
+
+func sample_pose(index):
     var actor = actors[index]
     var track = actor.tracks[cut+1]
     if challenge:
@@ -206,6 +218,10 @@ func update_actor(index):
     elif not actor.external:
         actor.driver.animate(frame*.05)
     actor.driver.sample()
+
+func compute_actor(index):
+    var actor = actors[index]
+    var track = actor.tracks[cut+1]
     var body = actor.driver.skin(actor.tracks[0])
     var x = jacket_target(actor,track,HEIGHTS[index]) if cut==1 else actor.driver.skin(track)
     if not actor.external:
@@ -237,11 +253,25 @@ func update_actor(index):
         var pocket = actor.pockets[j]
         if cut == 2:
             centers.append(pocket.solve(x,x.size()-676+j*338,scale_factor,.05))
+    if frame==0: track.contact.previous.clear()
+    track.contact.project(x,body,actor.tracks[0].faces,track.faces,track.solver)
+    actor.result = [body,x,centers]
+    if test and dump!="" and DisplayServer.get_name()=="headless":return
+    var skin = surface(actor.tracks[0],body,index,true)
+    var fabric = surface(track,x,index,false)
+    actor.models = [skin,fabric,track.tails.mesh(x,track.contact_native)]
+
+func present_actor(index):
+    var actor = actors[index]
+    var body = actor.result[0]
+    var x = actor.result[1]
+    var centers = actor.result[2]
+    for j in 2:
+        var pocket = actor.pockets[j]
+        if cut==2 and pocket.item: pocket.item.position = centers[j]
         for props in actor.props:
             props[j].visible = cut==2 and pocket.item!=null
             if props[j].visible: props[j].position = pocket.item.position
-    if frame==0: track.contact.previous.clear()
-    track.contact.project(x,body,actor.tracks[0].faces,track.faces,track.solver)
     if test and dump!="":
         var body_file = FileAccess.open(dump+"/body_%d_%03d.pose"%[index,frame],FileAccess.WRITE)
         body_file.store_buffer(body.to_byte_array())
@@ -251,14 +281,22 @@ func update_actor(index):
         out.store_buffer(centers.to_byte_array())
         out.close()
         if DisplayServer.get_name()=="headless": return
-    var skin = surface(actor.tracks[0],body,index,true)
-    var fabric = surface(track,x,index,false)
     for pair in actor.views:
-        pair[0].mesh = skin
+        pair[0].mesh = actor.models[0]
         pair[1].material_override = finishes[cut]
-        pair[1].mesh = fabric
+        pair[1].mesh = actor.models[1]
+        pair[2].mesh = actor.models[2]
 
 func _ready():
+    hardware.shader = Shader.new()
+    hardware.shader.code = """shader_type spatial;
+render_mode cull_disabled;
+void fragment(){
+    bool brass = COLOR.r>.75 && COLOR.g>.34 && COLOR.b<.2;
+    ALBEDO=COLOR.rgb;
+    METALLIC=brass?.86:0.;
+    ROUGHNESS=brass?.27:.76;
+}"""
     texture.vertex_color_use_as_albedo = true
     texture.cull_mode = BaseMaterial3D.CULL_DISABLED
     texture.roughness = .91
@@ -298,6 +336,20 @@ func _ready():
     camera.environment = env
     for i in 4: load_actor(i)
     var args = OS.get_cmdline_user_args()
+    if "--details" in args:
+        # A grazing key and close shadow range reveal the raised hardware.
+        light.rotation_degrees = Vector3(-39,-54,0)
+        light.light_energy = 1.65
+        light.shadow_enabled = true
+        light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+        light.directional_shadow_max_distance = 1.6
+        light.shadow_bias = .025
+        light.shadow_normal_bias = .35
+        env.ambient_light_energy = .28
+        var rim = DirectionalLight3D.new()
+        rim.rotation_degrees = Vector3(-12,96,0)
+        rim.light_energy = .68
+        add_child(rim)
     if "--bench" in args:
         test = true
         var count = 1 if "--solo" in args else 4
@@ -307,7 +359,7 @@ func _ready():
             for f in 97:
                 frame = f
                 var start = Time.get_ticks_usec()
-                for i in count: update_actor(i)
+                update_all(count)
                 await RenderingServer.frame_post_draw
                 if f>1: times.append((Time.get_ticks_usec()-start)*.001)
             times.sort()
@@ -332,8 +384,8 @@ func _ready():
             if "--cut" in args and CUTS[c]!=args[args.find("--cut")+1]: continue
             cut = c
             if "--details" in args:
-                camera.position = Vector3(-3.43,2.05+[1.48,1.41,.73,1.21][c],5)
-                camera.size = .46
+                camera.position = Vector3(-3.43,2.093+[1.409,1.355,.75,1.125][c],1)
+                camera.size = [.41,.33,.33,.335][c]
                 if c==2:
                     camera.position.x = -2.07
             for f in (32 if challenge else 97):
@@ -345,7 +397,7 @@ func _ready():
                         set_button(index,5,f<14 or f>=80)
                         set_button(index,4,f<23 or f>=70)
                         set_button(index,3,f<32 or f>=60)
-                for i in 4: update_actor(i)
+                update_all()
                 if DisplayServer.get_name()!="headless":
                     if "--angles" in args:
                         camera.size = 1.12
@@ -367,7 +419,7 @@ func _process(dt):
     elapsed += dt
     if elapsed >= .05:
         elapsed = fmod(elapsed,.05)
-        for i in 4: update_actor(i)
+        update_all()
         frame = (frame+1)%97
 
 func _input(e):

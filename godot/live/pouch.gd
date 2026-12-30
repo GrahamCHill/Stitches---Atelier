@@ -45,6 +45,4 @@ func solve(x: PackedVector3Array, start: int, scale: float, dt: float):
             x[k] += blend*(normal*(2*radius+sag*.65)-up*sag)*scale
             if i == 6 and j == 1:
                 center = (x[k]+x[k+169])*.5
-    if is_instance_valid(item):
-        item.position = center
     return center
