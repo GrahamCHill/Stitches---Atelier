@@ -69,6 +69,10 @@ class StitchSettings(bpy.types.PropertyGroup):
                                           default=(.74,.74,.74),min=.4,max=1.5)
     folder: bpy.props.StringProperty(name="Output folder", subtype='DIR_PATH', default="//physics")
     resolution: EnumProperty(name="Bake size", items=[(str(i),str(i),"") for i in (256,512,1024,2048)], default="1024")
+    cargo_left: PointerProperty(name="Left item", type=bpy.types.Object, poll=lambda self, obj: obj.type == 'MESH')
+    cargo_right: PointerProperty(name="Right item", type=bpy.types.Object, poll=lambda self, obj: obj.type == 'MESH')
+    mass_left: FloatProperty(name="Left kg", min=.001, max=1., default=.2)
+    mass_right: FloatProperty(name="Right kg", min=.001, max=1., default=.75)
     body: PointerProperty(name="Avatar", type=bpy.types.Object,
                           poll=lambda self, obj: obj.type == 'MESH')
 
@@ -372,6 +376,13 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         grid=box.grid_flow(columns=2,align=True)
         for style,label in [('HOODIE','Hoodie'),('JACKET','Jacket'),('CARGO','Cargo trousers'),('DRESS','Dress')]:
             grid.operator('stitch.studio',text=label).block=style
+        header,loads = ui.panel("atelier_loads",default_closed=True)
+        header.label(text="Cargo pocket contents")
+        if loads:
+            for side in ("left","right"):
+                loads.prop(s,"cargo_"+side)
+                loads.prop(s,"mass_"+side)
+            loads.label(text="Linked miniatures   /   1 and 2 to unload")
         header,printing = ui.panel("atelier_print",default_closed=True)
         header.label(text="Design stamp   /   T in studio")
         if printing:

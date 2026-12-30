@@ -148,4 +148,34 @@ for style in ("JACKET","CARGO"):
             for a,b in zip(lip,lip[1:]):
                 assert sum(front[a] in f and front[b] in f for f in trim.faces)==1
                 assert not any(front[a] in f and back[b] in f for f in trim.faces)
+from stitch.pouch import Load
+from stitch.waist import Waist
+
+grid = np.array([[0.,i*.011,j*.014] for j in range(13) for i in range(13)])
+unloaded = np.vstack((grid+[.011,0,0],grid))
+drops = []
+for kg in (.2,.75):
+    load = Load()
+    for _ in range(30):
+        loaded = unloaded.copy()
+        center,_,_ = load.step(loaded,0,1.,kg,.05)
+    assert loaded[188,0] < center[0] < loaded[19,0]
+    drops.append(-loaded[6,2])
+    for _ in range(30):
+        load.step(unloaded.copy(),0,1.,0,.05)
+    assert abs(load.sag)<1e-6
+assert .001 < drops[0] < drops[1] < .016
+body = np.array([[.12,0,-.19],[.12,0,-.58]])
+dress = body + [.035,0,0]
+belt = Waist(dress,body,(0,0,0),1.)
+belt.apply(dress,body)
+assert np.allclose(dress[:,0],[.133,.155])
+# A wide skirt should taper over the hips without moving the belt or hem.
+body = np.array([[side*.18,0,-(j+.5)*.03] for side in (-1,1) for j in range(4,24)])
+dress = np.array([[.19,0,-.17],[.25,0,-.36],[-.25,0,-.36],[.31,0,-.72]])
+belt = Waist(dress,body,(0,0,0),1.)
+dress[:,0] += 2
+belt.shape_hips(dress,body+[2,0,0])
+assert np.allclose(dress[[0,3],0],[2.19,2.31])
+assert np.all((abs(dress[1:3,0]-2)>.19)&(abs(dress[1:3,0]-2)<.20))
 print("Live pattern solver passed")

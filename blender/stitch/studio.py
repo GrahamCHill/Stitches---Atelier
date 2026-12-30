@@ -25,7 +25,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         ("FREE","Freeform","Open or draw a pattern"),
         ("HOODIE","Hoodie","Hood and sleeves"),
         ("JACKET","Jacket","Closed jacket with printed trim"),
-        ("CARGO","Cargo trousers","Tapered trousers with pocket print"),
+        ("CARGO","Cargo trousers","Tapered trousers with load-bearing pouches"),
         ("DRESS","Dress","Short sleeves and a flared hem")])
 
     def invoke(self,ctx,event):
@@ -146,6 +146,9 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.rv.view_location = self.obj.location-self.rv.view_rotation @ Vector((self.rv.view_distance*.365,0,.0))
 
     def rebuild(self):
+        for child in list(self.obj.children):
+            if child.get("atelier_load"):
+                bpy.data.objects.remove(child,do_unlink=True)
         self.play = self.animate = self.stepping = False
         self.control=None
         panel_ids = []
@@ -217,18 +220,35 @@ class STITCH_OT_studio(bpy.types.Operator):
             assign_trim(mesh,len(weld.faces),sim.cut)
         self.note = "Joined seams   /   R returns to separate pieces"
 
-    def update_surface(self):
+    def update_surface(self, dt=0.):
         x = self.sim.x
         if self.sim.weld:
             x = self.sim.weld.reduce(x)
             if self.tree:
                 from .surface_check import correct
                 x = correct(x,self.sim.weld,self.tree.tri_tree,self.obj.location)
+            if self.tree and getattr(self.sim,"cut",None)=="DRESS":
+                from .waist import Waist
+                origin = self.sim.origin
+                if not hasattr(self.sim,"belt"):
+                    self.sim.belt = Waist(x+origin,self.tree.points,origin,self.sim.scale)
+                x = self.sim.belt.apply(x+origin,self.tree.points)-origin
+                x = correct(x,self.sim.weld,self.tree.tri_tree,self.obj.location)
             if hasattr(self.sim,"trim"):
                 if self.sim.cut=="CARGO" and self.tree:
                     from .surface_check import clearance_pass
                     x=clearance_pass(x+self.sim.origin,self.sim.weld.faces,self.tree.tri_tree)-self.sim.origin
                 x=self.sim.trim.positions(x)
+                if self.sim.cut=="CARGO":
+                    from .pouch import Load
+                    s = bpy.context.scene.stitch
+                    if not hasattr(self.sim,"loads"):
+                        self.sim.loads = [Load(),Load()]
+                        self.sim.loaded = [True,True]
+                    for j,side in enumerate(("left","right")):
+                        source = getattr(s,"cargo_"+side) if self.sim.loaded[j] else None
+                        self.sim.loads[j].display(self.obj,source,x,len(x)-676+j*338,
+                            self.sim.scale,getattr(s,"mass_"+side),dt)
         self.obj.data.vertices.foreach_set("co",x.astype('f').ravel())
         self.obj.data.update()
 
@@ -253,7 +273,8 @@ class STITCH_OT_studio(bpy.types.Operator):
             self.frame = ctx.scene.frame_current
             self.sim.advance(self.grab)
         self.sim.advance(self.grab)
-        self.update_surface()
+        rate = ctx.scene.render
+        self.update_surface(min(.05,rate.fps_base/rate.fps) if self.animate else .033)
 
     def brush(self):
         from mathutils.bvhtree import BVHTree
@@ -565,6 +586,11 @@ class STITCH_OT_studio(bpy.types.Operator):
         if key=='ESC':
             self.cancel(ctx)
             return {'FINISHED'}
+        if key in {"ONE","TWO"} and hasattr(self.sim,"loads"):
+            j = int(key=="TWO")
+            self.sim.loaded[j] = not self.sim.loaded[j]
+            self.update_surface(.033)
+            return {'RUNNING_MODAL'}
         if self.control and key in {"LEFT_ARROW","RIGHT_ARROW","K"}:
             if key=="K":
                 self.obj.keyframe_insert(data_path='["'+self.control+'"]',frame=ctx.scene.frame_current)

@@ -6,6 +6,16 @@ Press **Tab** to switch to the footwear studio. **1–6** select court trainers,
 
 The four original outfit DAT files contain rest vertices, normals, triangle indices, materials, particle connections and garment attachment weights. No animation clips, cached cloth frames or morph targets are loaded. The demo drives a shared analytic character pose on the GPU and the solver targets on the CPU. Gravity, inertia, wind, distance constraints and pose tethers drive the cloth at 60 Hz. Each detail vertex interpolates four simulation offsets from its garment. Rigid hardware does not have independent dynamics.
 
+## Four-body fitting room
+
+Press **B** in the main scene. Select **1** hoodie, **2** jacket, **3** cargo trousers or **4** dress. **Space** pauses playback. **Esc** returns. The three views share the same mesh. Each row contains two builds, with the front, side and back shown together for each build.
+
+The fitting room plays 97 recorded body and garment poses at 20 samples per second. It applies the torso ease limit and cargo load response in GDScript on each step. Zip motion and opening widths come from the recording. This mode is separate from the main scene's procedural animation. Include the block*.dat and *_block.dat files in exports.
+
+In cargo mode, **L** and **R** remove or replace independent 200 g and 750 g test weights. Each pouch uses thigh acceleration projected along its height, gravity and a damped spring to stretch the outer panel. The backing stays sewn to the thigh. Load is a gameplay parameter independent of prop volume. The item is constrained inside the cavity, with no free rigid-body tumbling or automatic pickup.
+
+For a custom prop, create a pouch from pouch.gd. Call `insert(prop, mass_kg, bounding_radius)` with a centered Node3D in garment space. Mass must be positive and at most 1 kg. The radius limit is 7 mm at 1.81 m stature. Scale the visual by the character height divided by 1.81. Call `solve(points, start, scale, 0.05)` once per fixed tick on fresh, unloaded vertices in metres. The start index addresses two consecutive 13 by 13 grids, outer then inner, bottom row first. Call `take()` to retrieve the same node and manage its visibility or reparenting in your scene.
+
 ## Fit and appearance
 
 The demo uses fitted rest meshes. The Blender data generator measures the distance to the posed body, smooths the adjustment across neighbouring vertices and reduces it around body contacts. The skirt flare and upper hood keep their volume. Set `STITCH_FIT=0` when running `godot/tools/prepare41.py` on the original Game40 scene to retain the original ease. Values between 0 and 1 blend the two fits.

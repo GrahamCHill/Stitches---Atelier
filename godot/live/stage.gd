@@ -308,6 +308,9 @@ func _physics_process(dt):
 
 func _input(event):
     if event is InputEventKey and event.pressed:
+        if event.keycode==KEY_B and not event.echo:
+            get_tree().change_scene_to_file("res://blocks.tscn")
+            return
         if event.keycode==KEY_ESCAPE:quit()
         if event.keycode==KEY_TAB and not event.echo:
             get_tree().set_meta("shoes",not shoes)

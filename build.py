@@ -16,9 +16,9 @@ out = repo / "artifacts"
 out.mkdir(exist_ok=True)
 
 
-def run(*args, marker=None):
+def run(*args, marker=None, timeout=180):
     result = subprocess.run(args, cwd=work, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, errors="replace", timeout=180)
+                            stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
     print(result.stdout, flush=True)
     result.check_returncode()
     if "ERROR:" in result.stdout or (marker and marker not in result.stdout):
@@ -74,11 +74,17 @@ with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(demo) as z:
             z.extractall(work / "demo")
         base = [godot, "--headless", "--path", work / "demo"]
+        run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "samples", marker="Checked DRESS")
+        if len(list((work / "samples").glob("*.bin"))) != 1552:
+            raise RuntimeError("Incomplete garment matrix")
         run(*base, "--script", "res://test_driver.gd", marker="Skinned test particles")
         run(*base, "--", "--verify", marker="Verified 360 cloth steps")
         run(*base, "--", "--verify-shoes", "--trace", marker="Verified 840 footwear frames")
         run(*base, "--", "--stride", "--verify", marker="Verified 140 live outfit poses")
         if target == "all":
+            run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
+                "-P", repo / "godot/tools/check_blocks.py", "--", work / "samples",
+                marker="Verified block geometry", timeout=900)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1",
                 "-P", repo / "godot/tools/check_stride.py", "--", "--package", "--body",
                 marker="Verified 140 outfit poses without crossings")
