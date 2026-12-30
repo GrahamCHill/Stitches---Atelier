@@ -45,6 +45,7 @@ func load_actor(index):
         track.uv = read_array(stream).to_vector2_array()
         track.reverse = read_array(stream).to_int32_array()
         track.trim = read_array(stream).to_int32_array()[0]
+        track.contact = preload("res://fabric_contact.gd").new(track.count,track.faces,track.trim if i==2 else -1)
         track.solver = preload("res://block_cloth.gd").new(track,i-1,HEIGHTS[index])
         for j in track.remap.size():
             if track.remap[j]>=track.trim: track.uv[j] = Vector2(.001,.001)
@@ -235,6 +236,8 @@ func update_actor(index):
         for props in actor.props:
             props[j].visible = cut==2 and pocket.item!=null
             if props[j].visible: props[j].position = pocket.item.position
+    if frame==0: track.contact.previous.clear()
+    track.contact.project(x,body,actor.tracks[0].faces,track.faces,track.solver)
     if test:
         var body_file = FileAccess.open(dump+"/body_%d_%03d.pose"%[index,frame],FileAccess.WRITE)
         body_file.store_buffer(body.to_byte_array())
@@ -314,7 +317,7 @@ func _ready():
                 if c==2:
                     camera.position.x = -2.07
             for f in (32 if challenge else 97):
-                if "--details" in args and f>0: break
+                if ("--details" in args or "--angles" in args) and f>0: break
                 if "--preview" in args and f!=73: continue
                 frame = f
                 if c==1 and not challenge and "--details" not in args:
@@ -324,8 +327,18 @@ func _ready():
                         set_button(index,3,f<32 or f>=60)
                 for i in 4: update_actor(i)
                 if DisplayServer.get_name()!="headless":
+                    if "--angles" in args:
+                        camera.size = 1.12
+                        for view in 3:
+                            camera.position = Vector3(-3.43+1.36*view,2.093+[1.55,1.35,.76,1.13][c],6)
+                            await RenderingServer.frame_post_draw
+                            get_viewport().get_texture().get_image().save_png(dump+"/%s_%d.png"%[CUTS[c],view])
+                        continue
                     await RenderingServer.frame_post_draw
                     get_viewport().get_texture().get_image().save_png(dump+"/%s_%03d.png"%[CUTS[c],f])
+            for actor in actors:
+                var contact = actor.tracks[c+1].contact
+                print("Contacts ",CUTS[c]," ",contact.body_contacts," ",contact.self_contacts)
             print("Checked ",CUTS[c])
         get_tree().quit()
 

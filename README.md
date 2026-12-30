@@ -231,18 +231,27 @@ Use **F** to toggle a crosswind in the live cloth scene.
 
 </details>
 
-## Native render comparisons
+## Live cloth in Godot, raylib, SDL2 and SDL3
 
-[Native gallery tool](tools/native_gallery.py) draws the same posed triangles from the front, side and back. The raylib path uses its mesh and material API. The SDL2 and SDL3 paths each create a native window and OpenGL context and use the same desktop OpenGL renderer. These are render checks for a Godot simulation sample. They do not run the cloth solver in SDL or raylib.
+Press **B** in the [Godot project](godot/live/README.md) for the four-body fitting room. The [native clients](tools/LIVE.md) run their own physics from the same rest meshes. All four paths calculate body contact and cloth self-contact each step. Jacket fasteners use a separate seating constraint.
 
-From the repository root, install NumPy, Pillow, raylib and PyOpenGL in a local Python environment. Point the SDL commands at your own shared libraries. The tool needs a graphics context and writes to `artifacts`.
+Run from the repository or extracted archive root with Python 3.11 or newer. The clients load the four rest meshes and fabric maps in `godot/live`. They run a shared Python solver locally without launching Godot or reading recorded poses. SDL needs a desktop OpenGL compatibility context and a matching shared library. Substitute the installed library paths below.
 
 ```powershell
-godot --headless --path godot/live res://blocks.tscn -- --blocks-test "$PWD/frames/realtime"
-python tools/native_gallery.py raylib frames/realtime
-python tools/native_gallery.py SDL2 frames/realtime C:/SDL2/SDL2.dll
-python tools/native_gallery.py SDL3 frames/realtime C:/SDL3/SDL3.dll
+python -m pip install -r tools/requirements-live.txt
+python tools/live_gallery.py raylib
+python tools/live_gallery.py SDL2 --library C:/SDL2/SDL2.dll
+python tools/live_gallery.py SDL3 --library C:/SDL3/SDL3.dll
 ```
+
+Each window cycles through HOODIE, JACKET, CARGO and DRESS. Use `--outfit JACKET` to isolate a cut. Add `--capture frames/run` for MP4 and geometry dumps with FFmpeg on PATH. Add `--angles` to capture three close views of avatar A instead. Use `python tools/live_gallery.py test --capture frames/test` for headless geometry. In a source checkout, audit it with `blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_blocks.py -- frames/test`.
+
+To drive a different animation, instantiate `live_cloth.Actor(index)` from the tools directory, call `reset(cut)` on a cut change and supply `step(cut, seconds, pose)` at 50 ms intervals. The returned arrays contain body vertices, clothing vertices and load centres. Pose is a NumPy array shaped (13,4,4) of global pose times inverse bind transforms in metres, Y up. Use pelvis, spine, neck, then thigh, knee, ankle, shoulder and elbow for each side in fitting-room order. Keep the corresponding rest rig and proportions.
+
+Contact tests project vertices onto nearby moving body and non-neighbour fabric faces. Narrow folds, edge-only crossings and motion beyond the discrete detection band can escape correction. Button seating has a separate rigid contact constraint. The gallery advances one fixed step at a time. Rendering four actors from three angles can run substantially slower than the 20 fps encoded playback.
+
+
+The [static comparison tool](tools/native_gallery.py) remains available for rendering saved audit frames. For studio close-ups, run `blender -b --factory-startup -P blender/examples/tailoring_macros.py` from the source root. These Cycles studies add high-resolution thread, trim and hardware geometry for close inspection.
 
 ## Local build
 
@@ -250,6 +259,7 @@ Run these commands from the repository root with Python 3.11 or newer. Install o
 
 | Command | Required applications | Output in `artifacts/` |
 | --- | --- | --- |
+| `python build.py native` | Python | Native client sources and rest assets ZIP |
 | `python build.py blender` | Blender 5.1.2 | Blender extension ZIP |
 | `python build.py godot` | Godot 4.5.1 | Live cloth project ZIP |
 | `python build.py` | Both | Both ZIPs after all checks pass |

@@ -122,6 +122,8 @@ def settle(data,body,origin):
     sim.weld.project(sim.old)
     for _ in range(4):
         sim.advance()
+    if cut=='HOODIE':
+        sim.crown = (np.asarray(ids)[sim.weld.corners].reshape(-1,3)>=2).all(axis=1)
     sim.scale=k
     sim.cut=cut
     sim.pocket_open=.25

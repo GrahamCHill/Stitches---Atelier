@@ -63,6 +63,12 @@ def pack(index, height):
         x = np.load(folder/(style+('-display.npy' if parts else '-final.npy')))
         x = x[0]
         assert np.isfinite(x).all()
+        if style=='HOODIE':
+            from stitch.hood_shape import round_crown
+            from mathutils.bvhtree import BVHTree
+            tree=BVHTree.FromPolygons(body.tolist(),np.load(root/'faces.npy').tolist(),all_triangles=True)
+            hood=g['uv'].reshape(-1,3,2)[:,:,1].mean(axis=1)>.5
+            x=round_crown(x,g['faces'],hood,tree,height/1.81)
         if style=='JACKET':
             x,g,button_weights = jacket(x,g,height)
         track(x, g['faces'])

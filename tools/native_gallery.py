@@ -11,11 +11,13 @@ cuts=['HOODIE','JACKET','CARGO','DRESS']
 root=Path('godot/live')
 
 
-def arrays(index):
+def arrays(index, metadata=None):
     stream=io.BytesIO(zlib.decompress((root/f'block{index}.dat').read_bytes()[4:]))
     def read(dtype='<i4'):
         return np.frombuffer(stream.read(int.from_bytes(stream.read(4),'little')),dtype)
-    read()
+    if metadata is None:
+        metadata={}
+    metadata["joints"]=read('<f4').reshape(13,3)
     for k in range(5):
         faces=read().reshape(-1,3)
         rest=read('<f4').reshape(-1,3)
@@ -23,9 +25,10 @@ def arrays(index):
             yield rest,faces,np.arange(len(rest)),np.zeros((len(rest),2)),faces,len(rest)
             continue
         if k==4:
-            for _ in range(3):read()
+            metadata["waist"]=read(),read(),read('<f4')
         ids,uv,tri,n=read(),read('<f4').reshape(-1,2),read().reshape(-1,3)[:,::-1],read()[0]
         yield rest,faces,ids,uv,tri,n
+    metadata["buttons"]=read("<f4").reshape(-1,6)
 
 
 def draw_data(data,points,index,cut,skin,angle,base):
@@ -62,10 +65,11 @@ def draw_data(data,points,index,cut,skin,angle,base):
 
 
 class Ray:
-    def __init__(self):
+    def __init__(self,hidden=True):
         import raylib as r
         self.r=r
-        r.SetConfigFlags(r.FLAG_WINDOW_HIDDEN|r.FLAG_MSAA_4X_HINT)
+        r.SetTraceLogLevel(r.LOG_WARNING)
+        r.SetConfigFlags((r.FLAG_WINDOW_HIDDEN if hidden else 0)|r.FLAG_MSAA_4X_HINT)
         r.InitWindow(W,H,b'Atelier raylib')
         self.mat=r.LoadMaterialDefault()
         self.matrix=r.MatrixIdentity()
@@ -115,7 +119,7 @@ class Ray:
 
 
 class SDL:
-    def __init__(self,version,path):
+    def __init__(self,version,path,hidden=True):
         self.s=ct.CDLL(str(Path(path).resolve()))
         def call(name,types,ret,*values):
             fn=getattr(self.s,'SDL_'+name)
@@ -126,9 +130,9 @@ class SDL:
         ptr,i,u=ct.c_void_p,ct.c_int,ct.c_uint32
         call('Init',[u],i,32)
         if version==2:
-            self.win=call('CreateWindow',[ct.c_char_p,i,i,i,i,u],ptr,b'Atelier SDL2',0,0,W,H,10)
+            self.win=call('CreateWindow',[ct.c_char_p,i,i,i,i,u],ptr,b'Atelier SDL2',0,0,W,H,10 if hidden else 2)
         else:
-            self.win=call('CreateWindow',[ct.c_char_p,i,i,ct.c_uint64],ptr,b'Atelier SDL3',W,H,10)
+            self.win=call('CreateWindow',[ct.c_char_p,i,i,ct.c_uint64],ptr,b'Atelier SDL3',W,H,10 if hidden else 2)
         self.context=call('GL_CreateContext',[ptr],ptr,self.win)
         if not self.context:raise RuntimeError(call('GetError',[],ct.c_char_p))
         self.version=version

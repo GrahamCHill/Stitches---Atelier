@@ -238,6 +238,10 @@ class STITCH_OT_studio(bpy.types.Operator):
             x = self.sim.weld.reduce(x)
             if self.tree:
                 from .surface_check import correct
+                if hasattr(self.sim,"crown"):
+                    from .hood_shape import round_crown
+                    x=round_crown(x+self.sim.origin,self.sim.weld.faces,self.sim.crown,
+                                  self.tree.tri_tree,self.sim.scale)-self.sim.origin
                 x = correct(x,self.sim.weld,self.tree.tri_tree,self.obj.location)
             if self.tree and getattr(self.sim,"cut",None)=="DRESS":
                 from .waist import Waist

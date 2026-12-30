@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Standalone fixed-step solver for the raylib and SDL clients. Y up, metres."""
+import numpy as np
+from scipy.spatial.transform import Rotation
+from native_gallery import arrays
+from cloth_contacts import Contacts, unit, dot
+
+HEIGHTS=(1.81,1.68,1.87,1.60)
+PARENT=(-1,0,1,0,3,4,1,6,0,8,9,1,11)
+
+
+def smooth(a,b,x):
+    t=np.clip((x-a)/(b-a),0.,1.)
+    return t*t*(3-2*t)
+
+
+def limit(x,cap):
+    return x*np.minimum(1.,cap/np.maximum(1e-9,np.linalg.norm(x,axis=1)))[:,None]
+
+
+class Skin:
+    def __init__(self,rest,joints,h,dress=False):
+        self.rest=rest
+        x,y,z=(rest/h).T
+        side=np.where(x>0,3,8)
+        threshold=.073+.035*np.clip((.76-y)/.18,0,1)
+        arm=np.maximum(smooth(threshold,threshold+.098,abs(x))*smooth(.47,.61,y),
+                       smooth(.185,.22,abs(x))*smooth(.365,.435,y))
+        leg=(1-smooth(.43,.534,y))*(1+(smooth(0,.023,abs(x))-1)*smooth(.34,.435,y))
+        self.skirt=np.flatnonzero(y<.57) if dress else []
+        arm[self.skirt]=leg[self.skirt]=0
+        spine=smooth(.52,.675,y)
+        head=smooth(.795,.875,y)
+        shoulder=joints[side+3]
+        elbow=smooth(-.08,.08,(np.linalg.norm(rest-shoulder,axis=1)-np.linalg.norm(joints[side+4]-shoulder,axis=1))/h)
+        knee=smooth(-.105,.105,joints[side+1,1]/h-y)
+        ankle=smooth(-.028,.063,joints[side+2,1]/h-y)
+        leg*=1-arm
+        trunk=np.maximum(0,1-arm-leg)
+        weights=[trunk*(1-spine),trunk*spine*(1-head),trunk*spine*head,
+                 leg*(1-knee),leg*knee*(1-ankle),leg*knee*ankle,arm*(1-elbow),arm*elbow]
+        self.groups=[]
+        for i in range(13):
+            w=weights[i if i<8 else i-5]
+            idx=np.flatnonzero((w>0)&((i<3)|(side==(3 if i<8 else 8))))
+            self.groups.append((idx,w[idx,None]))
+
+    def skin(self,pose,points=None):
+        points=self.rest if points is None else points
+        result=np.zeros_like(points)
+        for (idx,w),m in zip(self.groups,pose):
+            if len(idx):
+                result[idx]+=(points[idx]@m[:3,:3].T+m[:3,3])*w
+        return result
+
+
+class Actor:
+    def __init__(self,index):
+        self.meta={}
+        self.meshes=list(arrays(index,self.meta))
+        self.joints=self.meta['joints']
+        self.h=HEIGHTS[index]
+        self.scale=self.h/1.81
+        self.bind=[Skin(m[0],self.joints,self.h,i==4) for i,m in enumerate(self.meshes)]
+        self.cut=None
+        self.wind=np.zeros(3)
+        self.mass=np.array([.2,.75])
+        self.buttons=np.ones(6)
+        self.opens=np.zeros(6)
+
+    def reset(self,cut):
+        self.cut=cut
+        x,faces,_,_,_,trim=self.meshes[cut+1]
+        self.trim=trim
+        self.offset=np.zeros_like(x)
+        self.velocity=self.offset.copy()
+        self.previous=self.prior=None
+        self.contacts=Contacts(len(x),faces,trim if cut==1 else len(x))
+        self.load_state=[(None,np.zeros(3),0.,0.) for _ in range(2)]
+        self.opens.fill(0.)
+        a,b=faces.ravel(),np.roll(faces,-1,axis=1).ravel()
+        keep=(a<b)&(b<trim)
+        self.a,self.b=a[keep],b[keep]
+        u,v,_=(x/self.h).T
+        f=1-smooth(.52,.78,v)
+        if cut==2:f=.13*(1-smooth(.26,.43,v))
+        if cut==3:f=1-smooth(.31,.57,v)
+        if cut==1:f*=smooth(.01,.064,abs(u))
+        f[trim:]=0.
+        self.free=f
+
+    def gait(self,time):
+        run=smooth(1.75,2.55,time)
+        t=2*np.pi*(.9*time+.58*max(time-2.15,0))
+        stride=(.32+.19*run)*np.sin(t)
+        rot=np.zeros((13,3))
+        rot[0,1]=.085*np.sin(t)
+        rot[1]=[-.035-.11*run,-.16*np.sin(t),0]
+        rot[2,0]=.025+.08*run
+        for j,s in enumerate((1,-1)):
+            k=3+5*j
+            bend=.10+(.57+.47*run)*max(0,np.cos(t)*s)**2
+            rot[k:k+5,0]=[-s*stride-.06,bend,s*stride*.38+.05-bend*.23,s*stride,-.22-.43*run]
+            rot[k+3,2]=-s*(.21+.055*run)
+        local=Rotation.from_euler('zxy',rot[:,[2,0,1]]).as_matrix()
+        pose=np.tile(np.eye(4),(13,1,1))
+        for i,parent in enumerate(PARENT):
+            pose[i,:3,:3]=local[i]
+            pose[i,:3,3]=self.joints[i]-local[i]@self.joints[i]
+            if i:pose[i]=pose[parent]@pose[i]
+            else:pose[i,1,3]+=((.015+.034*run)*np.cos(t)**2-.012)*self.scale
+        return pose.astype('f')
+
+    def jacket(self):
+        self.opens+=np.clip(1-self.buttons-self.opens,-.2,.2)
+        x=self.bind[2].rest.copy()
+        x[:,0]+=(self.meta['buttons']@self.opens)*.036*self.scale
+        stride=(len(x)-self.trim)//6
+        faces=self.meshes[2][1]
+        front=x[faces[faces[:,0]<self.trim]]
+        for j in range(6):
+            start=self.trim+j*stride
+            center=x[start+stride-2]
+            a=front[:,0]
+            subset=front[(a[:,2]>0)&(abs(a[:,1]-center[1])<.075)&(abs(a[:,0]-center[0])<.09)]
+            a,b,c=subset.transpose(1,0,2)
+            e,f=b-a,c-a
+            det=e[:,0]*f[:,1]-e[:,1]*f[:,0]
+            p=np.vstack((x[start:start+20:2],center))[:,None,:]-a
+            with np.errstate(invalid='ignore',divide='ignore'):
+                u=(p[:,:,0]*f[:,1]-p[:,:,1]*f[:,0])/det
+                v=(e[:,0]*p[:,:,1]-e[:,1]*p[:,:,0])/det
+                valid=(abs(det)>1e-7)&(u>=0)&(v>=0)&(u+v<=1)
+                if valid.any():
+                    lift=(u*e[:,2]+v*f[:,2]-p[:,:,2])[valid].max()
+                    x[start:start+stride,2]+=lift+.0012*self.scale
+        return x
+
+    def skirt(self,x,pose):
+        ids=self.bind[4].skirt
+        p=self.bind[4].rest[ids]
+        root=self.joints[0]
+        center=np.column_stack((np.zeros(len(p)),p[:,1]-.013*self.h,np.full(len(p),root[2])))
+        pelvis=pose[0]
+        local=np.linalg.inv(pelvis)@pose[[3,8]]
+        a,b=[center@m[2,:3]+m[2,3]-center[:,2] for m in local]
+        d=smooth(0,.048,(root[1]-p[:,1])/self.h+.045)
+        front=smooth(-.045,.045,(p[:,2]-root[2])/self.h)
+        swing=np.minimum(np.minimum(a,b),0)*(1-front)+np.maximum(np.maximum(a,b),0)*front
+        x[ids]+=np.column_stack((np.zeros(len(p)),.23*abs(swing),1.32*swing))*d[:,None]@pelvis[:3,:3].T
+
+    def fit(self,x,body):
+        ids,anchors,weights=self.meta['waist']
+        delta=x[ids]-body[anchors]
+        x[ids]-=delta*(weights*np.maximum(0,1-.013*self.scale/np.maximum(np.linalg.norm(delta,axis=1),1e-7)))[:,None]
+        def band(rest,lo,hi):
+            row=(self.h*.715-rest[:,1])/(.03*self.scale)
+            idx=np.flatnonzero((abs(rest[:,0])<=.32*self.scale)&(row>lo)&(row<hi))
+            return idx,row[idx]
+        ids,row=band(self.bind[0].rest,4,24)
+        cloth,levels=band(self.bind[4].rest,7,23)
+        drop=levels*.03
+        for sign in (-1,1):
+            edge=np.zeros(24)
+            np.maximum.at(edge,row.astype(int),sign*body[ids,0])
+            edge[6:23]=.25*edge[5:22]+.5*edge[6:23]+.25*edge[7:24]
+            width=np.interp(levels-.5,np.arange(24),edge)
+            extra=sign*x[cloth,0]-width-self.scale*(.012+.027*smooth(.32,.62,drop))
+            x[cloth,0]-=sign*.94*smooth(.21,.29,drop)*(1-smooth(.46,.69,drop))*np.where(width>=.07*self.scale,np.maximum(extra,0),0)
+
+    def pouch(self,x,j,dt):
+        prev,vel,sag,speed=self.load_state[j]
+        grid=x[len(x)-676+338*j:len(x)-338+338*j]
+        inner=grid[169:]
+        up=unit(inner[45]-inner[6])
+        current=(inner[6]-prev)/dt if prev is not None else np.zeros(3)
+        force=np.clip((np.array([0,9.81,0])+(current-vel)/dt)@up,0,19)
+        goal=min(.016,self.mass[j]*force/550)
+        for _ in range(5):
+            speed+=((goal-sag)*625-speed*50)*dt/5
+            sag+=speed*dt/5
+        self.load_state[j]=(inner[6].copy(),current,sag,speed)
+        v,u=np.indices((13,13))
+        blend=np.exp(-((u-6)/4)**2-(v/5)**2).reshape(-1,1)
+        grid[:169]+=blend*(unit(grid[:169]-inner)*(.012*(self.mass[j]>0)+.65*sag)-up*sag)*self.scale
+        return (grid[19]+inner[19])*.5
+
+    def step(self,cut,time,pose=None):
+        """Optional pose is 13 global pose * inverse bind transforms in Y-up space."""
+        dt=.05
+        if self.cut!=cut:self.reset(cut)
+        demo=pose is None
+        if demo:pose=self.gait(time)
+        body=self.bind[0].skin(pose)
+        target=self.bind[cut+1].skin(pose,self.jacket() if cut==1 else None)
+        if cut==3:self.skirt(target,pose)
+        if demo:
+            floor=body[:,1].min()
+            body[:,1]-=floor
+            target[:,1]-=floor
+        if self.previous is None:self.previous=self.prior=target
+        inertia=limit(2*self.previous-self.prior-target,.04)
+        self.velocity=.71*self.velocity-.33*self.offset+self.free[:,None]*(.055*(self.wind+[0,-9.81,0])*dt*dt+.19*inertia)
+        x=(target+self.offset+self.velocity).astype('f')
+        a,b=self.a,self.b
+        length=np.linalg.norm(target[a]-target[b],axis=1)
+        for _ in range(2):
+            d=x[b]-x[a]
+            correction=d*(.22*(1-length/np.maximum(1e-6,np.linalg.norm(d,axis=1))))[:,None]
+            np.add.at(x,a,correction*self.free[a,None])
+            np.add.at(x,b,-correction*self.free[b,None])
+        x=target+limit(x-target,.014*self.free)
+        if cut==3:
+            if demo:self.fit(x,body)
+            else:
+                m=pose[0]
+                local=(x-m[:3,3])@m[:3,:3]
+                self.fit(local,(body-m[:3,3])@m[:3,:3])
+                x=local@m[:3,:3].T+m[:3,3]
+        centers=[self.pouch(x,j,dt) for j in range(2)] if cut==2 else []
+        before=x.copy()
+        self.contacts.project(x,body,self.meshes[0][1])
+        delta=limit(x-target,.014*self.free)
+        self.velocity=delta-self.offset
+        self.velocity[np.any(before!=x,axis=1)]=0
+        self.offset=delta
+        self.prior,self.previous=self.previous,target
+        return body,x,np.asarray(centers,dtype='f')
+

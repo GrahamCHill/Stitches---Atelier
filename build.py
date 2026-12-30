@@ -9,7 +9,7 @@ import tomllib
 import zipfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("target", nargs="?", choices=("all", "blender", "godot"), default="all")
+parser.add_argument("target", nargs="?", choices=("all", "blender", "godot", "native"), default="all")
 target = parser.parse_args().target
 repo = Path(__file__).resolve().parent
 out = repo / "artifacts"
@@ -81,6 +81,7 @@ with tempfile.TemporaryDirectory() as tmp:
             raise RuntimeError("Incomplete Skeleton3D input test")
         if len(list((work / "samples").glob("*.bin"))) != 1552:
             raise RuntimeError("Incomplete garment matrix")
+        run(*base, "--script", "res://test_contact.gd", marker="Forced contact tests passed")
         run(*base, "--script", "res://test_driver.gd", marker="Skinned test particles")
         run(*base, "--", "--verify", marker="Verified 360 cloth steps")
         run(*base, "--", "--verify-shoes", "--trace", marker="Verified 840 footwear frames")
@@ -102,6 +103,22 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copy2(addon, out / f"Stitches-Atelier-Blender-{version}.zip")
     if target in ("all", "godot"):
         shutil.copy2(demo, out)
+    if target in ("all", "native"):
+        native = work / f"Stitches-Atelier-Native-{version}.zip"
+        with zipfile.ZipFile(native, "w", zipfile.ZIP_DEFLATED) as z:
+            z.write(repo / "LICENSE", "LICENSE")
+            z.write(repo / "tools/LIVE.md", "README.md")
+            for name in ("live_gallery.py", "native_gallery.py", "live_cloth.py",
+                         "cloth_contacts.py", "requirements-live.txt"):
+                src = repo / "tools" / name
+                if src.suffix == ".py":
+                    compile(src.read_bytes(), name, "exec")
+                z.write(src, src.relative_to(repo))
+            for name in ("block0", "block1", "block2", "block3", "HOODIE_block",
+                         "JACKET_block", "CARGO_block", "DRESS_block"):
+                src = repo / "godot/live" / (name + ".dat")
+                z.write(src, src.relative_to(repo))
+        shutil.copy2(native, out)
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             print(f"version={version}", file=output)
