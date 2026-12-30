@@ -17,17 +17,47 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 
 ## Blender gallery
 
-Open the 3D Viewport, press **N** and select **Stitches — Atelier**. Each recording shows the Blender 5.1 interface. Click a GIF to open it at full size.
+Open the 3D Viewport, press **N** and select **Stitches — Atelier**. The workflow recordings use Blender 5.1. Click a GIF to open it at full size.
 
 ### Live pattern studio
+
+#### Fit a live block
+
+In Object Mode, choose the rest-pose mesh under **Fit a live block → Avatar** and click **Hoodie**, **Jacket**, **Cargo trousers** or **Dress**. Use a metre-scale character facing negative Y with separated arms and legs. Starting a block creates a new patterned garment, settles it against the avatar and joins the seams. Initial fitting can take several seconds.
+
+Press **A** to animate, **Space** to pause and **Esc** to keep the current mesh. To revise the cut, return to the rest pose, press **R**, move pattern points and press **L** to refit. Refit before painting custom pins or stamping artwork.
+
+[![Four animated live blocks viewed from the front, side and back](docs/media/live-blocks.gif)](docs/media/live-blocks.gif)
+
+**Jacket and cargo controls**
+
+Use **Left / Right** to move the zipper or expand the pocket openings by 10 percentage points. Hold **Shift** for one-point changes. Press **K** to key the value at the current frame. The garment stores these values under **Zip closed** or **Pocket opening** in Object Properties. Start the live solver at the rest pose and use **A** for playback. Leaving the studio preserves the current surface. The control keys alone do not bake the simulation.
+
+The jacket has two separate front pieces with a moving pull. The zipper keeps the edges together below the slider and releases them above it. It stays connected at the bottom. The cargo pouches have a backing, an outer sheet and three gussets. Their top edge is open, and both pouches expand together. They follow the thigh fabric. Automatic storage and collision of loose contents are outside this solver. The dress belt and buckle remain surface details.
+
+[Walk and run checks for the four live blocks](docs/live-block-motion.csv) cover 97 frames for each of 16 garment and avatar combinations. The renders use the same welded vertices as the checks. The contrasting base layers are mannequin materials. The four builds are A (1.81 m, athletic male), B (1.68 m, medium female), C (1.87 m, fuller male) and D (1.60 m, fuller female). The hood rim uses the head profile. The dress uses a softer guide near the lower edge so individual folds can move between steps.
+
+The checks compare each frame against the evaluated avatar and check nonadjacent garment triangles against one another. They sample vertex clearance using the nearest body face with a ray check for ambiguous negative signs. Clearance is a per-vertex indicator. It does not measure the minimum gap over the entire surface or guarantee continuous collision detection. The smallest cargo sample was 3.278 mm. The tests include the zipper pull and both pouches. The largest fastened tape gap was 0.74 mm. The pocket measurements are the minimum separation of each lip from its backing.
+
+To repeat the longer motion test from the repository root, run the command below with body index 0, 1, 2 or 3. Results go into `artifacts`. This test runs separately from the default build.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_live_walk.py -- 0
+```
+
+#### Draft a hoodie manually
 
 [![Draw and sew a four-piece hoodie, paint the shoulders and hood, and run the live simulation on a walking character](docs/media/blender-hoodie.gif)](docs/media/blender-hoodie.gif)
 
 The hoodie recording uses Blender 5.1 with scripted editor input, 27 mm particle spacing and a rigged mannequin. The front and back include the sleeves. Two additional panels form the hood. The recording is time-compressed. The following V-neck example shows the simpler two-piece workflow.
 
-[Frame checks for the recorded hoodie walk](docs/hoodie-walk-checks.csv) cover Blender frames 2–43, including the transition into the walk. No body triangle crossings or intersections between unrelated panels were detected. Triangles connected by sewing springs still overlapped. The nearest-face normal test also flagged one vertex on six frames. These checks sample the displayed steps and cannot rule out contact between them.
+#### Joined hoodie in motion
 
-[![Draft a mirrored V-neck top on a character, shape the armholes, compare darts and pleats, sew the shoulders and sides, then drag the simulated hem](docs/media/blender-pattern-studio.gif)](docs/media/blender-pattern-studio.gif)
+[![Front, side and back views of a hooded top with printed emblems during walking and running](docs/media/hoodie-walk-run.gif)](docs/media/hoodie-walk-run.gif)
+
+[Frame checks for the welded hoodie](docs/hoodie-walk-run.csv) cover all 97 displayed frames at 20 fps, including settling and the walk-to-run transition. The 1,415-vertex mesh kept 2,748 triangles. The test found no intersections with the avatar or between nonadjacent garment triangles. The smallest signed vertex clearance was 5.037 mm. This measures vertices against the nearest body face and does not guarantee a 5 mm gap over entire triangles. The test covers this cut, avatar and motion at sampled frames.
+
+#### Designing and printing
 
 In Object Mode, set **Avatar** to an upright, front-facing mesh and choose **Open live pattern studio**. Use a character facing negative Y in a metre-scale scene. The recording uses 24 mm spacing. The left canvas and right viewport share one Blender area. Changes to the cut rebuild the 3D arrangement and restart the preview.
 
@@ -44,10 +74,13 @@ In Object Mode, set **Avatar** to an upright, front-facing mesh and choose **Ope
 - Pieces alternate between the two sides of the avatar. After closing a piece, press **V** to switch between front/back and side placement. Use the **arrow keys** to move it in its plane by 1 cm or **Shift** with an arrow for 10 cm. **D** and **Shift D** change depth. Use **Move** and click a corner to select an existing piece.
 - For the hood, draw the two side profiles, turn each with **V**, then raise them beside the head. Pair the crown and back edges first. Join the lower edges to the neck. Leave the face opening unsewn.
 - Allow the panels to settle with **Space** before playing motion. **P** paints pins that follow the animated surface. **C** adds local collision clearance. **B** raises shallow relief. Drag on the 3D fabric, hold **Shift** to erase and use **[ ]** for radius. Paint after finalizing the cut. Changing the panel layout clears brush data.
+- **J** welds the settled seams into shared vertices and keeps the UV islands separate. **R** returns to separate pieces. **A** automatically joins sewn pieces before starting motion. If an edge is too far from its partner, settle it first or check its direction.
 - **A** advances the Blender timeline along with cloth simulation. Press it again to hold the pose while the cloth settles. **Space** pauses the simulation. **Period** steps the solver. Start on the character's rest pose. Reopen saved patterns at the original starting pose.
 - Self-contact uses vertex-to-triangle proximity. Avatar collision uses evaluated geometry and face intersection checks. Keep the avatar topology stable for motion tracking. The preview can still miss fast crossings, tightly folded layers and narrow features. The brushes affect the live solver and do not generate animation keys or engine constraints.
 
-The preview mesh retains separate panel boundaries and loose sewing edges. Inspect and finish seams before export. Use the multi-panel board below for additional pieces.
+For printed artwork, open **Design stamp** in the sidebar before entering the studio. Choose an image with transparency or leave the image empty for the mountain emblem. Set width, rotation and opacity. After finalizing the pattern and joining the seams, press **T** and click the surface in the 3D view. Repeat for additional prints. Orbit to print the back. Use Material Preview or Texture color in Solid shading to inspect the result.
+
+The tool packs a 2048 × 2048 base-color texture in the Blender file. Prints share the fabric UVs and follow the simulation without extra geometry. The stamp is rasterized. Save a copy before printing and avoid changing the pattern layout afterward, since that can move the UVs. Use the multi-panel board below for a separate Blender Cloth workflow.
 
 ### Design from flat patterns
 

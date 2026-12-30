@@ -159,6 +159,8 @@ class Cloth:
         else:
             self.binding = None
         self.collider = body
+        if hasattr(self,"skirt"):
+            self.skirt.guide(self,body)
 
     def advance(self, grab=None):
         x = self.x
@@ -181,6 +183,10 @@ class Cloth:
             if self.contact and iteration==11:
                 separate(x,self.faces,self.exclude)
             x += (self.targets-x)*self.pin[:,None]
+            if hasattr(self,"skirt"):
+                self.skirt.apply(x)
+            if hasattr(self,"zip"):
+                self.zip.constrain(x)
             if self.weld:
                 self.weld.project(x)
             if self.collider and iteration in (5,11):
@@ -195,6 +201,7 @@ class Cloth:
             if self.weld:
                 surface = self.weld.reduce(x)
                 self.collider.resolve_faces(surface,self.weld.faces,self.origin)
+                self.weld.relax_contacts(surface,self.collider,self.origin)
                 x[:] = surface[self.weld.index]
             else:
                 self.collider.resolve_faces(x,self.faces,self.origin)

@@ -31,6 +31,10 @@ class Body:
         self.points = [obj.matrix_world @ v.co for v in obj.data.vertices]
         self.faces = [tuple(f.vertices) for f in obj.data.polygons]
         self.tree = BVHTree.FromPolygons(self.points,self.faces)
+        src = body.data
+        if len(src.vertices)!=len(self.points) or len(src.polygons)!=len(self.faces):
+            src = obj.data
+        self.tri_tree = BVHTree.FromPolygons(self.points,[tuple(t.vertices) for t in src.loop_triangles],all_triangles=True)
 
     def find_nearest(self,*args):
         return self.tree.find_nearest(*args)

@@ -1,0 +1,98 @@
+Blender frame,Phase,Body triangle intersections,Nonadjacent cloth intersections,Minimum signed vertex clearance (mm)
+1,Rest to walk,0,0,5.701
+2,Rest to walk,0,0,11.574
+3,Rest to walk,0,0,11.504
+4,Rest to walk,0,0,11.174
+5,Rest to walk,0,0,5.264
+6,Rest to walk,0,0,11.995
+7,Rest to walk,0,0,11.992
+8,Rest to walk,0,0,12.513
+9,Rest to walk,0,0,12.077
+10,Rest to walk,0,0,12.033
+11,Rest to walk,0,0,5.265
+12,Rest to walk,0,0,5.945
+13,Rest to walk,0,0,11.504
+14,Rest to walk,0,0,11.504
+15,Rest to walk,0,0,11.082
+16,Rest to walk,0,0,11.084
+17,Rest to walk,0,0,8.307
+18,Walk,0,0,11.505
+19,Walk,0,0,12.598
+20,Walk,0,0,11.912
+21,Walk,0,0,11.883
+22,Walk,0,0,11.19
+23,Walk,0,0,11.504
+24,Walk,0,0,11.075
+25,Walk,0,0,11.504
+26,Walk,0,0,11.505
+27,Walk,0,0,5.265
+28,Walk,0,0,5.037
+29,Walk,0,0,5.701
+30,Walk,0,0,5.701
+31,Walk,0,0,11.275
+32,Walk,0,0,11.995
+33,Walk,0,0,5.701
+34,Walk,0,0,5.701
+35,Walk,0,0,7.357
+36,Walk,0,0,7.346
+37,Walk,0,0,6.614
+38,Walk,0,0,7.164
+39,Walk,0,0,5.264
+40,Walk,0,0,5.701
+41,Walk,0,0,11.751
+42,Walk,0,0,5.701
+43,Walk,0,0,6.912
+44,Walk,0,0,5.785
+45,Walk,0,0,5.361
+46,Walk,0,0,11.047
+47,Walk,0,0,11.504
+48,Walk,0,0,5.701
+49,Walk,0,0,5.701
+50,Walk,0,0,5.701
+51,Walk,0,0,6.565
+52,Transition,0,0,11.995
+53,Transition,0,0,9.002
+54,Transition,0,0,12.506
+55,Transition,0,0,8.923
+56,Transition,0,0,8.455
+57,Transition,0,0,6.47
+58,Transition,0,0,8.55
+59,Transition,0,0,9.596
+60,Transition,0,0,5.265
+61,Transition,0,0,7.588
+62,Transition,0,0,6.469
+63,Transition,0,0,8.927
+64,Transition,0,0,11.299
+65,Run,0,0,9.738
+66,Run,0,0,6.469
+67,Run,0,0,10.975
+68,Run,0,0,10.231
+69,Run,0,0,11.028
+70,Run,0,0,11.272
+71,Run,0,0,11.126
+72,Run,0,0,10.445
+73,Run,0,0,10.4
+74,Run,0,0,9.076
+75,Run,0,0,11.024
+76,Run,0,0,7.185
+77,Run,0,0,12.126
+78,Run,0,0,9.441
+79,Run,0,0,10.044
+80,Run,0,0,10.63
+81,Run,0,0,11.056
+82,Run,0,0,11.258
+83,Run,0,0,10.988
+84,Run,0,0,5.177
+85,Run,0,0,10.838
+86,Run,0,0,10.908
+87,Run,0,0,8.698
+88,Run,0,0,11.311
+89,Run,0,0,10.468
+90,Run,0,0,11.01
+91,Run,0,0,9.241
+92,Run,0,0,11.725
+93,Run,0,0,9.359
+94,Run,0,0,10.363
+95,Run,0,0,10.681
+96,Run,0,0,9.632
+97,Run,0,0,11.579

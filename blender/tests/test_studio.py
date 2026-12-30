@@ -69,4 +69,83 @@ ctx.view_layer.update()
 sim.follow(Body(ctx,avatar))
 sim.advance()
 assert np.allclose(sim.x[0],old+[.15,0,0],atol=.00001)
+
+from stitch.seam_join import Weld
+from stitch.printing import print_at, pixels
+from stitch.studio import STITCH_OT_studio
+from types import SimpleNamespace
+import stitch
+
+# The UV discontinuity remains on a joined geometric edge.
+stitch.register()
+piece["lines"] = []
+pair = build(data,.025)
+sim = Cloth(pair,None,(0,0,0))
+mesh = bpy.data.meshes.new("Sewing test")
+mesh.from_pydata(pair[0],pair[-1],pair[1])
+mesh.update()
+uv = mesh.uv_layers.new()
+for loop in mesh.loops:
+    uv.data[loop.index].uv = pair[2][loop.vertex_index]
+obj = bpy.data.objects.new("Print test",mesh)
+ctx.collection.objects.link(obj)
+mesh.materials.append(bpy.data.materials.new("Fabric"))
+for i,j in sim.links:
+    sim.x[i,1] = sim.x[j,1] = 0
+STITCH_OT_studio.join_seams(SimpleNamespace(sim=sim,obj=obj))
+assert len(mesh.vertices)==len(pair[0])-len(pair[-1])
+assert not any(e.is_loose for e in mesh.edges)
+for i,k in enumerate(sim.weld.corners):
+    assert np.allclose(mesh.uv_layers.active.data[i].uv,pair[2][k])
+assert not mesh.validate()
+settings=ctx.scene.stitch
+art=bpy.data.images.new("Checker",8,8,alpha=True)
+art.pixels.foreach_set(np.tile(np.array([1.,0.,0.,1.],dtype='f'),64))
+art.update()
+settings.print_image=art
+image=print_at(obj,Vector((0,-2,0)),Vector((0,1,0)),settings,1)
+buf=pixels(image)
+assert np.any(buf[:,:1024,1]<.01) and np.all(buf[:,1024:,1]>.1)
+settings.print_image=None
+print_at(obj,Vector((0,2,0)),Vector((0,-1,0)),settings,1)
+assert image.packed_file and np.any(pixels(image)[:,1024:,0]>.95)
+from stitch.live_blocks import draft,STYLES
+from collections import Counter
+for style in STYLES:
+    recipe = draft(style,1.68)
+    sample = build(recipe,recipe["spacing"])
+    seams = Weld(len(sample[0]),sample[-1],sample[1])
+    incidence = Counter(tuple(sorted((i,j))) for face in seams.faces
+                        for i,j in zip(face,face[1:]+face[:1]))
+    assert max(incidence.values())==2
+    assert len(seams.corners)==3*len(seams.faces)
+    assert min(incidence.values())==1
+from stitch.live_zip import Zipper
+from stitch.attachments import Attachments
+for style in ("JACKET","CARGO"):
+    ids=[]
+    recipe=draft(style,1.81)
+    geom=build(recipe,.027,ids)
+    sim=Cloth(geom,None,(0,0,0))
+    sim.weld=Weld(len(sim.x),sim.links,sim.faces)
+    sim.cut=style
+    sim.scale=1.
+    if style=="JACKET":
+        sim.zip=Zipper(sim.x,ids,1.)
+        left,right=sim.zip.edges
+        sim.zip.constrain(sim.x)
+        assert np.linalg.norm(sim.x[left]-sim.x[right],axis=1).max()<.001
+        sim.zip.closed=.25
+        for _ in range(12):
+            sim.zip.constrain(sim.x)
+        assert np.linalg.norm(sim.x[left[-1]]-sim.x[right[-1]])>.05
+        assert np.linalg.norm(sim.x[left[0]]-sim.x[right[0]])<.001
+    else:
+        trim=Attachments(sim,geom[0])
+        assert len(trim.pockets)==2
+        for _,_,lip,front,back in trim.pockets:
+            assert len(lip)>3
+            for a,b in zip(lip,lip[1:]):
+                assert sum(front[a] in f and front[b] in f for f in trim.faces)==1
+                assert not any(front[a] in f and back[b] in f for f in trim.faces)
 print("Live pattern solver passed")

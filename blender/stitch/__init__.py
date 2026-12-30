@@ -20,6 +20,11 @@ SKIRTS = {'SKIRT', 'FLUTE', 'BIAS'}
 
 
 class StitchSettings(bpy.types.PropertyGroup):
+    print_image: PointerProperty(name="Stamp image",type=bpy.types.Image)
+    print_width: FloatProperty(name="Print width",subtype='DISTANCE',default=.14,min=.005,max=2.)
+    print_angle: FloatProperty(name="Rotation",subtype='ANGLE',default=0.)
+    print_opacity: FloatProperty(name="Opacity",default=1.,min=0.,max=1.)
+    print_color: bpy.props.FloatVectorProperty(name="Emblem ink",subtype='COLOR',size=3,min=0,max=1,default=(1.,.77,.36))
     taper: FloatProperty(name="Cuff taper",default=1,min=0,max=1.5)
     layer_hem: FloatProperty(name="Tee layer allowance (mm)",default=0,min=0,max=50)
     layer_check: PointerProperty(name="Check against",type=bpy.types.Object)
@@ -360,7 +365,21 @@ class STITCH_PT_sidebar(bpy.types.Panel):
             ui.operator('stitch.check_surface')
             ui.operator('stitch.restore_source')
             return
-        ui.operator('stitch.studio',icon='MOD_CLOTH')
+        ui.operator('stitch.studio',icon='MOD_CLOTH').block='FREE'
+        box=ui.box()
+        box.label(text="Fit a live block")
+        box.prop(s,'body',text="Avatar")
+        grid=box.grid_flow(columns=2,align=True)
+        for style,label in [('HOODIE','Hoodie'),('JACKET','Jacket'),('CARGO','Cargo trousers'),('DRESS','Dress')]:
+            grid.operator('stitch.studio',text=label).block=style
+        header,printing = ui.panel("atelier_print",default_closed=True)
+        header.label(text="Design stamp   /   T in studio")
+        if printing:
+            printing.template_ID(s,"print_image",open="image.open")
+            if not s.print_image:
+                printing.prop(s,"print_color")
+            for prop in ("print_width","print_angle","print_opacity"):
+                printing.prop(s,prop)
         tools.pattern_ui(ui,s)
         if obj and obj.get('panels'):
             ui.operator('stitch.board', text='Open flat pattern board').action = 'OPEN'

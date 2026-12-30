@@ -21,6 +21,12 @@ class STITCH_OT_studio(bpy.types.Operator):
     bl_idname = "stitch.studio"
     bl_label = "Open live pattern studio"
     bl_options = {'UNDO','BLOCKING'}
+    block: bpy.props.EnumProperty(name="Live block",default="FREE",items=[
+        ("FREE","Freeform","Open or draw a pattern"),
+        ("HOODIE","Hoodie","Hood and sleeves"),
+        ("JACKET","Jacket","Closed jacket with printed trim"),
+        ("CARGO","Cargo trousers","Tapered trousers with pocket print"),
+        ("DRESS","Dress","Short sleeves and a flared hem")])
 
     def invoke(self,ctx,event):
         from . import create
@@ -32,6 +38,10 @@ class STITCH_OT_studio(bpy.types.Operator):
                       self.rv.view_location.copy(),self.rv.view_rotation.copy(),
                       self.rv.view_distance,self.rv.view_perspective,sp.shading.color_type)
         body = ctx.scene.stitch.body
+        if self.block!="FREE" and (not body or body.type!="MESH"):
+            self.report({'ERROR'},"Set an avatar mesh before fitting a live block")
+            return {'CANCELLED'}
+        self.control=None
         self.body = body
         self.tree = Body(ctx,body) if body else None
         self.frame = ctx.scene.frame_current
@@ -40,7 +50,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.radius = .055
         self.erase = False
         self.obj = ctx.object
-        if not self.obj or not self.obj.get("atelier_design"):
+        if self.block!="FREE" or not self.obj or not self.obj.get("atelier_design"):
             origin = ctx.scene.cursor.location.copy()
             if body:
                 bounds = [body.matrix_world @ Vector(p) for p in body.bound_box]
@@ -60,7 +70,15 @@ class STITCH_OT_studio(bpy.types.Operator):
             self.report({'ERROR'},"Live pieces need their original orientation and scale")
             return {'CANCELLED'}
         self.data = json.loads(self.obj["atelier_design"])
+        if self.block!="FREE":
+            from .live_blocks import draft
+            from .block_finish import PALETTE
+            self.data=draft(self.block,round(high-low,5))
+            self.obj.name="Atelier | "+self.block.title()
+            self.obj.active_material.diffuse_color=(*PALETTE[self.block],1.)
         self.step = self.data.setdefault("spacing",ctx.scene.stitch.spacing/1000)
+        if self.data.get("cut"):
+            self.zoom=.60 if self.data["cut"]=="CARGO" else .42
         self.slot = 0
         self.tool = "Draw" if not self.data["pieces"] else "Move"
         self.pending = []
@@ -79,6 +97,17 @@ class STITCH_OT_studio(bpy.types.Operator):
         if self.data["pieces"]:
             try:
                 self.rebuild()
+                if self.data.get("cut") and self.tree:
+                    from .block_finish import finish
+                    self.fit_block()
+                    if self.block!="FREE":
+                        finish(self.obj,self.data)
+                    sp.shading.color_type='TEXTURE'
+                    self.zoom=.42 if self.block!='CARGO' else .60
+                    self.rv.view_distance=2.9
+                    self.center()
+                    self.rv.view_location.z=self.obj.location.z-.205*1.81*self.step/.027
+                    self.note="A animates   /   R opens the cut   /   L refits"
             except ValueError as exc:
                 self.restore()
                 self.report({'ERROR'},str(exc))
@@ -88,11 +117,37 @@ class STITCH_OT_studio(bpy.types.Operator):
         ctx.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
+    def fit_block(self):
+        from .live_blocks import settle
+        if not self.tree:
+            raise ValueError("Set an avatar before fitting")
+        if self.sim.weld:
+            self.rebuild()
+        self.sim,_ = settle(self.data,self.tree,self.obj.location)
+        if hasattr(self.sim,"trim"):
+            self.control="Zip closed" if self.sim.cut=="JACKET" else "Pocket opening"
+            if self.control not in self.obj:
+                self.obj[self.control]=1. if self.sim.cut=="JACKET" else .25
+                self.obj.id_properties_ui(self.control).update(min=0.,max=1.,soft_min=0.,soft_max=1.)
+            self.read_control()
+        self.write_joined(self.sim.weld)
+        self.update_surface()
+        self.note="Block fitted   /   A animates"
+
+    def read_control(self):
+        if self.control:
+            value=min(1.,max(0.,float(self.obj[self.control])))
+            if self.control=="Zip closed":
+                self.sim.zip.closed=value
+            else:
+                self.sim.pocket_open=value
+
     def center(self):
         self.rv.view_location = self.obj.location-self.rv.view_rotation @ Vector((self.rv.view_distance*.365,0,.0))
 
     def rebuild(self):
         self.play = self.animate = self.stepping = False
+        self.control=None
         panel_ids = []
         geom = build(self.data,self.step,panel_ids)
         mesh = self.obj.data
@@ -134,6 +189,10 @@ class STITCH_OT_studio(bpy.types.Operator):
         if any((Vector(sim.x[i])-Vector(sim.x[j])).length>.08 for i,j in sim.links):
             raise ValueError("Let the seams close before joining")
         weld = Weld(len(sim.x),sim.links,sim.faces)
+        STITCH_OT_studio.write_joined(self,weld)
+
+    def write_joined(self,weld):
+        sim=self.sim
         mesh = self.obj.data
         uv = [None]*len(sim.x)
         for loop in mesh.loops:
@@ -142,19 +201,34 @@ class STITCH_OT_studio(bpy.types.Operator):
         weld.project(sim.x)
         weld.project(sim.old)
         mesh.clear_geometry()
-        mesh.from_pydata(weld.reduce(sim.x).tolist(),[],weld.faces)
+        x=weld.reduce(sim.x)
+        if hasattr(sim,"trim"):
+            mesh.from_pydata(sim.trim.positions(x).tolist(),[],sim.trim.faces)
+        else:
+            mesh.from_pydata(x.tolist(),[],weld.faces)
         mesh.update()
         layer = mesh.uv_layers.new()
         for i,k in enumerate(weld.corners):
             layer.data[i].uv = uv[k]
         for f in mesh.polygons:
             f.use_smooth = True
+        if hasattr(sim,"trim"):
+            from .attachments import assign_trim
+            assign_trim(mesh,len(weld.faces),sim.cut)
         self.note = "Joined seams   /   R returns to separate pieces"
 
     def update_surface(self):
         x = self.sim.x
         if self.sim.weld:
             x = self.sim.weld.reduce(x)
+            if self.tree:
+                from .surface_check import correct
+                x = correct(x,self.sim.weld,self.tree.tri_tree,self.obj.location)
+            if hasattr(self.sim,"trim"):
+                if self.sim.cut=="CARGO" and self.tree:
+                    from .surface_check import clearance_pass
+                    x=clearance_pass(x+self.sim.origin,self.sim.weld.faces,self.tree.tri_tree)-self.sim.origin
+                x=self.sim.trim.positions(x)
         self.obj.data.vertices.foreach_set("co",x.astype('f').ravel())
         self.obj.data.update()
 
@@ -162,7 +236,8 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.history = self.history[-29:]+[json.dumps(self.data)]
 
     def project(self,v,slot):
-        return Vector((self.w*(.26+.48*(slot%2)),self.h-105-(slot//2+.5)*self.row_h))+Vector(v)*self.scale
+        offset = .33*self.step/.027 if self.data.get("cut")=="CARGO" else 0.
+        return Vector((self.w*(.26+.48*(slot%2)),self.h-105-(slot//2+.5)*self.row_h))+(Vector(v)+Vector((0,offset)))*self.scale
 
     def advance(self,ctx):
         self.stepping = True
@@ -171,6 +246,7 @@ class STITCH_OT_studio(bpy.types.Operator):
                 self.animate = False
             else:
                 ctx.scene.frame_set(ctx.scene.frame_current+1)
+        self.read_control()
         if self.body and self.frame!=ctx.scene.frame_current:
             self.tree = Body(ctx,self.body)
             self.sim.follow(self.tree)
@@ -249,7 +325,7 @@ class STITCH_OT_studio(bpy.types.Operator):
                     box(cx+i*.05*self.scale,cy-self.row_h*.46,1,self.row_h*.92,(.07,.1,.12,1) if not i else (.04,.065,.085,1))
             title = "NEW" if s>=len(self.data["pieces"]) else ("SIDE" if self.data["pieces"][s].get("side_plane") else "FLAT")
             label(cx-32,cy+self.row_h*.43,f"{s+1:02}   {title}",COLORS[0] if self.slot==s else MUTED)
-        label(14,105,"P   Pin     C   Ease     B   Raise     A   Animate     V   Side     +/-   Zoom",MUTED,12)
+        label(14,105,"P Pin    C Ease    B Raise    T Stamp    J Join    A Animate    V Side    +/- Zoom",MUTED,12)
         box(0,h-78,w,78,bg)
         label(16,h-29,"ATELIER    /    PATTERN",WHITE,16)
         label(w-171,h-28,"M   Mirror "+("ON" if self.mirror else "off")+"    •    5 cm",COLORS[0])
@@ -327,6 +403,9 @@ class STITCH_OT_studio(bpy.types.Operator):
         label(14,51,self.note[:70],COLORS[1],12)
         label(14,19,"Space   "+("Pause" if self.play else "Simulate")+"      J   Join     R   Reset     U   Undo      Esc   Finish")
         box(w+14,h-48,188,33,bg)
+        if self.control:
+            box(w+14,h-94,310,38,bg)
+            label(w+23,h-81,f"{self.control}   {self.obj[self.control]:.0%}    ← / →     K key",WHITE)
         label(w+25,h-37,"3D    /    "+("LIVE CLOTH" if self.play or self.animate or getattr(self,"stepping",False) else "ARRANGEMENT"),COLORS[0])
 
     def nearest(self):
@@ -486,6 +565,17 @@ class STITCH_OT_studio(bpy.types.Operator):
         if key=='ESC':
             self.cancel(ctx)
             return {'FINISHED'}
+        if self.control and key in {"LEFT_ARROW","RIGHT_ARROW","K"}:
+            if key=="K":
+                self.obj.keyframe_insert(data_path='["'+self.control+'"]',frame=ctx.scene.frame_current)
+                self.note=f"{self.control} keyed at frame {ctx.scene.frame_current}"
+            else:
+                amount=(.01 if event.shift else .1)*(1 if key=="RIGHT_ARROW" else -1)
+                self.obj[self.control]=min(1.,max(0.,self.obj[self.control]+amount))
+                self.read_control()
+                self.sim.advance()
+                self.update_surface()
+            return {'RUNNING_MODAL'}
         if key=='LEFTMOUSE':
             if 0<=self.mouse.x<self.w:
                 self.click()
@@ -494,12 +584,22 @@ class STITCH_OT_studio(bpy.types.Operator):
                 self.painting = True
                 self.erase = event.shift
                 self.brush()
+            elif self.sim and self.tool=="Stamp":
+                from .printing import print_at
+                start = view.region_2d_to_origin_3d(self.region,self.rv,self.mouse)
+                ray = view.region_2d_to_vector_3d(self.region,self.rv,self.mouse)
+                print_at(self.obj,start-self.obj.location,ray,ctx.scene.stitch,
+                         (len(pieces)+1)//2)
+                ctx.space_data.shading.color_type = 'TEXTURE'
+                self.note = "Printed to UV atlas   /   T to print again"
+                self.tool = "Grab"
             elif self.sim and self.tool=="Grab":
                 def distance(v):
                     pt = view.location_3d_to_region_2d(self.region,self.rv,self.obj.location+v.co)
                     return (pt-self.mouse).length if pt else 1e6
                 v = min(self.obj.data.vertices,key=distance)
-                idx = int((self.sim.weld.index==v.index).argmax()) if self.sim.weld else v.index
+                src = self.sim.trim.sources[v.index] if hasattr(self.sim,"trim") else v.index
+                idx = int((self.sim.weld.index==src).argmax()) if self.sim.weld else src
                 self.grab = idx,v.co.copy()
                 self.play = True
         elif key in {"P","C","B"} and self.sim:
@@ -508,12 +608,20 @@ class STITCH_OT_studio(bpy.types.Operator):
             self.note = self.tool+" brush   /   Shift erases   /   [ ] radius"
         elif key in {"MINUS","EQUAL","NUMPAD_PLUS","NUMPAD_MINUS"}:
             self.zoom = min(4,max(.15,self.zoom*(.8 if "MINUS" in key else 1.25)))
+        elif key=="L" and self.sim and self.data.get("cut"):
+            self.fit_block()
+        elif key=="T" and self.sim:
+            self.tool = "Stamp"
+            self.first = None
+            self.note = "Click the garment to stamp   /   select another tool to cancel"
         elif key=="J" and self.sim:
             self.join_seams()
         elif key=="PERIOD" and self.sim:
             self.play = False
             self.advance(ctx)
         elif key=="A" and self.sim:
+            if not self.animate and self.sim.links and not self.sim.weld:
+                self.join_seams()
             self.animate = not self.animate
             self.play = True
             self.note = "Timeline running" if self.animate else "Timeline paused"
