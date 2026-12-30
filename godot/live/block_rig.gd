@@ -70,7 +70,6 @@ func prepare(track: Dictionary, dress: bool):
     var ids := PackedInt32Array()
     var weights := PackedFloat32Array()
     var ends := PackedInt32Array()
-    var skirt := PackedInt32Array()
     for i in track.count:
         var v: Vector3 = track.points[i]
         var p = v/height
@@ -83,7 +82,6 @@ func prepare(track: Dictionary, dress: bool):
         if dress and p.y<.57:
             arm = 0.
             leg = 0.
-            skirt.append(i)
         var spine = smoothstep(.52,.675,p.y)
         var head = smoothstep(.795,.875,p.y)
         var elbow = smoothstep(-.08,.08,(v.distance_to(joints[k+3])-joints[k+4].distance_to(joints[k+3]))/height)
@@ -102,7 +100,6 @@ func prepare(track: Dictionary, dress: bool):
     track.ids = ids
     track.weights = weights
     track.ends = ends
-    track.skirt = skirt
     if track.get("contact_native",false):
         var sparse = PackedByteArray()
         sparse.resize(12*ids.size())
@@ -144,24 +141,4 @@ func skin(track: Dictionary) -> PackedVector3Array:
                 v += (pose[ids[j]]*points[i])*weights[j]
                 j += 1
             out[i] = v
-    # The skirt spans both legs. Expand the front and rear only by the
-    # advancing and retreating thigh displacements in pelvis space.
-    if track.skirt.size():
-        var inv = pose[0].affine_inverse()
-        var a = inv*pose[3]
-        var b = inv*pose[8]
-        var bend=smoothstep(.12,.54,minf(a.basis.z.y,b.basis.z.y))
-        for i in track.skirt:
-            var p = points[i]
-            var center = Vector3(0,p.y-.013*height,joints[0].z)
-            var l = (a*center-center).z
-            var r = (b*center-center).z
-            var d = smoothstep(.0,.048,(joints[0].y-p.y)/height+.045)
-            var front = smoothstep(-.045,.045,(p.z-joints[0].z)/height)
-            var swing = lerpf(minf(0,minf(l,r)),maxf(0,maxf(l,r)),front)
-            var carry=maxf(0,minf(l,r))*bend
-            var drop=smoothstep(.015,.21,(joints[0].y-p.y)/height)
-            var forward=swing*1.32+carry*(.43*drop*(1.-front)-.24*front)
-            var lift=.23*absf(swing)+carry*(.16*front+.035*drop)
-            out[i] += pose[0].basis*Vector3(0,lift,forward)*d
     return out

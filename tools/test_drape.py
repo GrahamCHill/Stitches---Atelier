@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Exercise the actual native integrator without a skeleton or a renderer."""
+import numpy as np
+from live_cloth import lib
+
+
+def solve(prev, target, surface, current, gravity=-9.81, waist=1.):
+    prev, target, surface, current = [np.array(p,'f') for p in (prev,target,surface,current)]
+    vel=np.zeros_like(prev)
+    tris=np.arange(len(prev),dtype='i')
+    body=np.arange(3,dtype='i')
+    accel=np.array([0,gravity,0],'f')
+    stats=np.zeros(3,'i')
+    assert lib.drape_step(target.ctypes.data,prev.ctypes.data,prev.ctypes.data,
+        vel.ctypes.data,len(prev),current.ctypes.data,surface.ctypes.data,3,
+        body.ctypes.data,3,tris.ctypes.data,len(tris),accel.ctypes.data,waist,.05,stats.ctypes.data)==0
+    return target,stats
+
+
+def plane(y):
+    return [[-1,y,-1],[0,y,1],[1,y,-1]]
+
+
+def check():
+    patch=np.array([[-.02,0,-.01],[0,0,.02],[.02,0,-.01]],'f')
+    empty=plane(-2)
+    free,_=solve(patch,patch,empty,empty)
+    altered,_=solve(patch,patch+80,empty,empty)
+    stationary,_=solve(patch,patch,empty,empty,gravity=0)
+    assert np.array_equal(free,altered)
+    assert np.all(free[:,1]<-.009) and np.allclose(stationary,patch,atol=1e-6)
+    supported,contacts=solve(patch,patch,plane(-.02),plane(.04))
+    assert contacts[0]>0 and supported[:,1].min()>.05
+    # A smaller independent patch approaches a fixed sheet from below.
+    layers=np.vstack([patch, np.array(plane(.005))*.1])
+    folded,hits=solve(layers,layers,empty,empty,gravity=9.81,waist=.00025)
+    assert hits[1]>0 and folded[:3,1].max()<-.001
+    print('Drape gravity, free target independence, moving surface and self-contact passed')
+
+
+if __name__=='__main__':
+    check()

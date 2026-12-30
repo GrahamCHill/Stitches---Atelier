@@ -17,7 +17,7 @@ out.mkdir(exist_ok=True)
 
 
 def include_kernel(archive, prefix):
-    for name in ("atelier.cpp", "bridge.h", "edge_contact.h", "deform.h", "build_kernel.py"):
+    for name in ("atelier.cpp", "bridge.h", "edge_contact.h", "drape.h", "deform.h", "build_kernel.py"):
         archive.write(repo / "tools" / name, "tools/" + name)
     for name in ("atelier.dll", "atelier.so"):
         binary = repo / "godot/live" / name
@@ -140,7 +140,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     if src.is_file() and (src.suffix in {".cpp", ".hpp", ".stc", ".gd", ".tscn", ".godot", ".cs", ".h"} or
                                           src.name in {"CMakeLists.txt", "README.md", "buttons.skin.json", "zip.skin.json"}):
                         z.write(src, src.relative_to(repo))
-            for name in ("live_gallery.py", "native_gallery.py", "live_cloth.py",
+            for name in ("live_gallery.py", "native_gallery.py", "live_cloth.py", "test_drape.py",
                          "kernel.py", "bound_trim.py", "game_trim.py", "cloth_contacts.py", "requirements-live.txt"):
                 src = repo / "tools" / name
                 if src.suffix == ".py":

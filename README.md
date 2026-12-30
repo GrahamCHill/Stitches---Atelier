@@ -29,7 +29,9 @@ Each row shows two outfits. Read each group from left to right for front, side a
 
 The second sequence drives the same rigs through turns of up to 83° in either direction, a 96° knee bend, raised arms, a jump and a landing. The camera stays fixed while the characters turn. The clip shows one build per outfit. All four builds were exercised for each garment.
 
-The skirt uses the motion of both thighs to guide a squat. Gravity and inertia have more influence below the hips, with up to 40 mm of travel relative to that guide before collision correction. The contact solver tests the moving body triangles, including the legs. This remains a pose-guided simulation.
+The dress bodice and waistband follow the rig. Below the waist, gravity, inertia, fabric constraints and contact with moving body triangles drive the skirt. There is no thigh target or travel limit. The solver also checks contacts between non-adjacent cloth surfaces and sweeps edges at each substep. [Read the solver](tools/drape.h) or run [the gravity and contact tests](tools/test_drape.py).
+
+Each runtime passed 97 walk-to-run frames and 32 turn, squat and jump frames on all four dress builds. The geometry audit found no body or self-intersections at the sampled frames. The trim cleared the body and the belt cleared the dress. Minimum sampled vertex clearance was 6.06 mm. The three views share one simulation per build.
 
 ### Compare the four runtimes
 
@@ -322,18 +324,18 @@ To drive a different animation, instantiate `live_cloth.Actor(index)` from the t
 
 ### Collision and performance
 
-The Windows x64 fitting room uses a shared C++ kernel for continuous vertex-to-triangle and edge-to-edge tests against moving body and cloth geometry. The solver checks moving segments over the entire step using a bound on relative speed. The belt and other decorative meshes follow the solved cloth. Button seating has a separate constraint. The solver assumes linear vertex paths between poses. Grazing or simultaneous contacts, pre-existing intersections and motion outside that approximation can still clip. Without a compatible library the fallback uses discrete contacts. See [kernel build instructions](tools/LIVE.md).
+The Windows x64 fitting room uses a shared C++ kernel for continuous vertex-to-triangle and edge-to-edge tests against moving body and cloth geometry. The solver checks moving segments over the entire step using a bound on relative speed. The belt and other decorative meshes follow the solved cloth. Button seating has a separate constraint. The solver assumes linear vertex paths between poses. Grazing or simultaneous contacts, pre-existing intersections and motion outside that approximation can still clip. The dress uses nearest-surface body constraints and two-sided cloth contacts at 160 Hz, with continuous edge tests within those substeps. Without a compatible library the fallback uses discrete contacts. See [kernel build instructions](tools/LIVE.md).
 
 The target is one physics step every **50 ms**. This local Windows test used an RTX 3060, four bodies, three views each and a 1600 × 800 window. Times include simulation and drawing, with capture and frame pacing disabled. Each cell gives the mean and 95th percentile in milliseconds across 95 updates after two warm-up steps. These are measurements of the fitting room on one machine.
 
 | Runtime | Hoodie | Jacket | Cargo | Dress |
 | --- | ---: | ---: | ---: | ---: |
-| Godot | 36.1 / 42.3 | 30.3 / 33.1 | 41.7 / 49.2 | 41.7 / 45.3 |
-| raylib | 33.5 / 36.5 | 30.7 / 33.7 | 41.8 / 47.9 | 47.7 / 54.7 |
-| SDL2 | 31.6 / 35.0 | 31.0 / 34.9 | 41.5 / 50.5 | 49.7 / 58.2 |
-| SDL3 | 31.5 / 33.9 | 31.6 / 34.9 | 42.5 / 51.3 | 46.7 / 51.5 |
+| Godot | 36.1 / 42.3 | 30.3 / 33.1 | 41.7 / 49.2 | 117.2 / 128.6 |
+| raylib | 33.5 / 36.5 | 30.7 / 33.7 | 41.8 / 47.9 | 115.8 / 128.0 |
+| SDL2 | 31.6 / 35.0 | 31.0 / 34.9 | 41.5 / 50.5 | 117.6 / 133.8 |
+| SDL3 | 31.5 / 33.9 | 31.6 / 34.9 | 42.5 / 51.3 | 116.0 / 129.7 |
 
-All four clients averaged under 50 ms in the walk and run benchmark. The jacket timing precedes the final 40 triangles added to close the pocket and placket ends. Some frames exceeded that budget, particularly with the ribbed dress belt. The stress capture was audited separately for geometry.
+The gravity-driven dress exceeds the 50 ms target with four bodies. Recordings play at the simulation clock rate of 20 frames per second. The other columns show the earlier garment benchmarks. The jacket timing precedes the final 40 triangles added to close the pocket and placket ends.
 
 Use `--bench` with the native commands above or run `godot --path godot/live --resolution 1600x800 res://blocks.tscn -- --bench`. The GIFs are downsampled for the README. The [gallery encoder](tools/media/fitting_room.py) documents the capture folders and generates the stills, videos and GIFs.
 

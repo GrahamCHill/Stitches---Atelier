@@ -75,6 +75,11 @@ encode(['artifacts/REAR-tailoring.png'],'scale=1280:-2',media/'hood-rear.jpg')
 for engine in engines:
     assemble(engine)
     assemble(engine,True)
+    # Keep all three camera views and four body types on screen for both clips.
+    playlist=Path('frames')/(engine+'-dress-list.txt')
+    playlist.write_text(f"file '{engine}-DRESS.mp4'\nfile 'Stress-{engine}-DRESS.mp4'\n")
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',playlist,
+                    '-c','copy','-movflags','+faststart',f'artifacts/Drape-{engine}.mp4'],check=True)
     folder=Path(f'frames/{engine}DetailCCD')
     still([folder/f'{c}_{i}.png' for c in cuts for i in range(3)],720,3,4,f'{engine}-fitting.jpg')
     encode([f'artifacts/Fitting-{engine}.mp4'],'fps=10,scale=768:-2:flags=lanczos,'+palette,
@@ -89,3 +94,5 @@ encode(inputs,graph+'[c0][c1][c2][c3]xstack=inputs=4:layout=0_0|514_0|0_258|514_
 stress_inputs=[f'frames/Stress-Godot-{c}.mp4' for c in cuts]
 encode(stress_inputs,graph+'[c0][c1][c2][c3]xstack=inputs=4:layout=0_0|514_0|0_258|514_258:fill=0x253741,'+palette,
        media/'stress-room.gif')
+
+encode(['artifacts/Drape-Godot.mp4'],'fps=15,scale=960:-2,'+palette,Path('artifacts/Dress-gravity.gif'))

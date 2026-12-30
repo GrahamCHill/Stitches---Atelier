@@ -81,7 +81,6 @@ func load_actor(index):
             if side == 0:
                 actor.pockets[j].insert(prop,[.2,.75][j],.006)
         actor.props.append(props)
-    actor.hips = preload("res://hip_fit.gd").new(actor.tracks[0],actor.tracks[4],HEIGHTS[index])
     actors.append(actor)
 
 func bind_animation(index: int, skeleton: Skeleton3D, mapping: Dictionary = {}) -> bool:
@@ -239,7 +238,7 @@ func compute_actor(index):
         body = lift*body
         x = lift*x
     if frame==0 and not actor.external: track.solver.reset()
-    x = track.solver.step(x,.05)
+    if cut!=3: x = track.solver.step(x,.05)
     var centers = PackedVector3Array()
     var scale_factor = HEIGHTS[index]/1.81
     if cut == 3:
@@ -247,21 +246,15 @@ func compute_actor(index):
             var k = actor.belt[j]
             var delta = x[k]-body[actor.targets[j]]
             x[k] -= delta*actor.weights[j]*maxf(0,1-.013*scale_factor/maxf(delta.length(),.000001))
-        # Work in pelvis space for imported turns and translated root poses.
-        if actor.external:
-            var pelvis = actor.driver.pose[0]
-            var inverse = pelvis.affine_inverse()
-            var local = inverse*x
-            actor.hips.apply(local,inverse*body)
-            x = pelvis*local
-        else:
-            actor.hips.apply(x,body)
+        x = track.solver.drape(x,body,actor.tracks[0].faces,track,.05)
     for j in 2:
         var pocket = actor.pockets[j]
         if cut == 2:
             centers.append(pocket.solve(x,x.size()-676+j*338,scale_factor,.05))
     if frame==0: track.contact.previous.clear()
-    track.contact.project(x,body,actor.tracks[0].faces,track.faces,track.solver)
+    if cut!=3 or not track.contact_native:
+        track.contact.project(x,body,actor.tracks[0].faces,track.faces,track.solver)
+    if cut==3:track.solver.last=x.duplicate()
     actor.result = [body,x,centers]
     if test and dump!="" and DisplayServer.get_name()=="headless":return
     var skin = surface(actor.tracks[0],body,index,true)

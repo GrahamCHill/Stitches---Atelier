@@ -6,6 +6,7 @@ import ctypes as ct
 
 if lib:
     P,I=ct.c_void_p,ct.c_int
+    lib.drape_step.argtypes=[P,P,P,P,I,P,P,I,P,I,P,I,P,ct.c_float,ct.c_float,P]
     lib.seat.argtypes=[P,I,I,P,I,ct.c_float]
     lib.relax.argtypes=[P,P,P,P,P,I,I]
     lib.skin_points.argtypes=[P,P,I,P,P]
@@ -89,6 +90,8 @@ class Actor:
 
     def reset(self,cut):
         self.cut=cut
+        self.dress_previous=self.dress_body=None
+        self.dress_speed=np.zeros_like(self.bind[4].rest,dtype="f")
         x,faces,_,_,_,trim=self.meshes[cut+1]
         self.trim=trim
         self.offset=np.zeros_like(x)
@@ -103,7 +106,6 @@ class Actor:
         u,v,_=(x/self.h).T
         f=1-smooth(.52,.78,v)
         if cut==2:f=.13*(1-smooth(.26,.43,v))
-        if cut==3:f=1-smooth(.31,.455,v)
         if cut==1:f*=smooth(.01,.064,abs(u))
         f[trim:]=0.
         self.free=f.astype("f")
@@ -175,44 +177,57 @@ class Actor:
                     x[start:start+stride,2]+=lift+.0012*self.scale
         return x
 
-    def skirt(self,x,pose):
-        ids=self.bind[4].skirt
-        p=self.bind[4].rest[ids]
-        root=self.joints[0]
-        center=np.column_stack((np.zeros(len(p)),p[:,1]-.013*self.h,np.full(len(p),root[2])))
-        pelvis=pose[0]
-        local=np.linalg.inv(pelvis)@pose[[3,8]]
-        a,b=[center@m[2,:3]+m[2,3]-center[:,2] for m in local]
-        d=smooth(0,.048,(root[1]-p[:,1])/self.h+.045)
-        front=smooth(-.045,.045,(p[:,2]-root[2])/self.h)
-        swing=np.minimum(np.minimum(a,b),0)*(1-front)+np.maximum(np.maximum(a,b),0)*front
-        # Bilateral flexion carries the hem with the thighs. A split stride
-        # still needs separate clearance on the front and back panels.
-        bend=smooth(.12,.54,min(local[0,1,2],local[1,1,2]))
-        carry=np.maximum(0,np.minimum(a,b))*bend
-        drop=smooth(.015,.21,(root[1]-p[:,1])/self.h)
-        forward=1.32*swing+carry*(.43*drop*(1-front)-.24*front)
-        lift=.23*abs(swing)+carry*(.16*front+.035*drop)
-        x[ids]+=np.column_stack((np.zeros(len(p)),lift,forward))*d[:,None]@pelvis[:3,:3].T
+    def discrete_drape(self,target,body,dt):
+        """Portable path for systems without the shared collision kernel."""
+        rest=self.bind[4].rest
+        movable=(rest[:,1]<.567*self.h).astype('f')
+        a,b=self.a,self.b
+        active=(movable[a]+movable[b])>0
+        a,b=a[active],b[active]
+        length=np.linalg.norm(rest[a]-rest[b],axis=1)
+        prev=target if self.dress_previous is None else self.dress_previous
+        prior=body if self.dress_body is None else self.dress_body
+        fixed=movable==0
+        x=prev.copy()
+        h=dt/8
+        for i in range(1,9):
+            old=x.copy()
+            x+=self.dress_speed*(.963*h)+(self.wind+[0,-9.81,0])*h*h
+            x[fixed]=prev[fixed]+(target[fixed]-prev[fixed])*(i/8)
+            for _ in range(9):
+                delta=x[b]-x[a]
+                corr=delta*(.18*(1-length/np.maximum(1e-7,np.linalg.norm(delta,axis=1))))[:,None]
+                np.add.at(x,a,corr*movable[a,None])
+                np.add.at(x,b,-corr*movable[b,None])
+            self.contacts.project(x,prior+(body-prior)*(i/8),self.meshes[0][1])
+            self.dress_speed=(x-old)/h
+        self.dress_body=body.copy()
+        return x
+
+    def drape(self,x,body,dt):
+        if not lib:
+            return self.discrete_drape(x,body,dt)
+        rest,faces=self.meshes[4][:2]
+        arrays=[np.ascontiguousarray(a,'f') for a in (x,rest,
+            self.dress_previous if self.dress_previous is not None else x,self.dress_speed,
+            body,self.dress_body if self.dress_body is not None else body,self.wind+[0,-9.81,0])]
+        x,rest,prev,vel,skin,last,acc=arrays
+        tris=np.ascontiguousarray(self.meshes[0][1],'i')
+        faces=np.ascontiguousarray(faces,'i')
+        stats=np.zeros(3,dtype=np.int32)
+        if lib.drape_step(x.ctypes.data,rest.ctypes.data,prev.ctypes.data,vel.ctypes.data,len(x),
+                          skin.ctypes.data,last.ctypes.data,len(skin),tris.ctypes.data,tris.size,
+                          faces.ctypes.data,faces.size,acc.ctypes.data,.567*self.h,dt,stats.ctypes.data):
+            raise ValueError('Invalid cloth topology')
+        self.contacts.hits+=stats[:2]
+        self.contacts.swept+=stats[2]
+        self.dress_body=skin.copy()
+        return x
 
     def fit(self,x,body):
         ids,anchors,weights=self.meta['waist']
         delta=x[ids]-body[anchors]
         x[ids]-=delta*(weights*np.maximum(0,1-.013*self.scale/np.maximum(np.linalg.norm(delta,axis=1),1e-7)))[:,None]
-        def band(rest,lo,hi):
-            row=(self.h*.715-rest[:,1])/(.03*self.scale)
-            idx=np.flatnonzero((abs(rest[:,0])<=.32*self.scale)&(row>lo)&(row<hi))
-            return idx,row[idx]
-        ids,row=band(self.bind[0].rest,4,24)
-        cloth,levels=band(self.bind[4].rest,7,23)
-        drop=levels*.03
-        for sign in (-1,1):
-            edge=np.zeros(24)
-            np.maximum.at(edge,row.astype(int),sign*body[ids,0])
-            edge[6:23]=.25*edge[5:22]+.5*edge[6:23]+.25*edge[7:24]
-            width=np.interp(levels-.5,np.arange(24),edge)
-            extra=sign*x[cloth,0]-width-self.scale*(.012+.027*smooth(.32,.62,drop))
-            x[cloth,0]-=sign*.94*smooth(.21,.29,drop)*(1-smooth(.46,.69,drop))*np.where(width>=.07*self.scale,np.maximum(extra,0),0)
 
     def pouch(self,x,j,dt):
         prev,vel,sag,speed=self.load_state[j]
@@ -239,14 +254,18 @@ class Actor:
         if demo:pose=self.gait(time)
         body=self.bind[0].skin(pose)
         target=self.bind[cut+1].skin(pose,self.jacket() if cut==1 else None)
-        if cut==3:self.skirt(target,pose)
         if demo:
             floor=body[:,1].min()
             body[:,1]-=floor
             target[:,1]-=floor
+        if cut==3:
+            self.fit(target,body)
+            x=self.drape(target,body,dt)
+            self.dress_previous=x.copy()
+            return body,x,np.empty((0,3),dtype='f')
         if self.previous is None:self.previous=self.prior=target
         inertia=limit(2*self.previous-self.prior-target,.04)
-        gravity,travel=(.36,.04) if cut==3 else (.055,.014)
+        gravity,travel=(.055,.014)
         self.velocity=.71*self.velocity-.33*self.offset+self.free[:,None]*(gravity*(self.wind+[0,-9.81,0])*dt*dt+.19*inertia)
         x=(target+self.offset+self.velocity).astype('f')
         a,b=self.a,self.b
@@ -260,13 +279,6 @@ class Actor:
                 np.add.at(x,a,correction*self.free[a,None])
                 np.add.at(x,b,-correction*self.free[b,None])
         x=target+limit(x-target,travel*self.free)
-        if cut==3:
-            if demo:self.fit(x,body)
-            else:
-                m=pose[0]
-                local=(x-m[:3,3])@m[:3,:3]
-                self.fit(local,(body-m[:3,3])@m[:3,:3])
-                x=local@m[:3,:3].T+m[:3,3]
         centers=[self.pouch(x,j,dt) for j in range(2)] if cut==2 else []
         before=x.copy()
         self.contacts.project(x,body,self.meshes[0][1])

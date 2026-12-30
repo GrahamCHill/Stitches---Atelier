@@ -174,6 +174,7 @@ API void shade(const V*x,const V*normal,const int*idx,const unsigned char*color,
         rgba[i*4+3]=255;
     }
 }
+#include "drape.h"
 #include "deform.h"
 #ifdef GODOT
 #include "bridge.h"
