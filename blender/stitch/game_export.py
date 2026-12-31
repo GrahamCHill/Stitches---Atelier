@@ -2,12 +2,12 @@
 """Bake evaluated surfaces into independent engine meshes with optional morph clips."""
 from pathlib import Path
 import bpy
-from . import live, closures
+from . import live, closures, engine_targets
 from .game_fit import topology,audit_selection
 from .game_bake import STITCH_OT_clearance
 
 
-def bake(ctx,roots,fmt,folder,animate,stride,physics=False):
+def bake(ctx,roots,fmt,folder,animate,stride,physics=False,fbx_options=None):
     sc=ctx.scene
     selected=list(ctx.selected_objects)
     active=ctx.object
@@ -118,7 +118,7 @@ def bake(ctx,roots,fmt,folder,animate,stride,physics=False):
         elif fmt=='FBX':
             result=bpy.ops.export_scene.fbx(filepath=str(path),use_selection=True,add_leaf_bones=False,
                     use_mesh_modifiers=False,bake_anim=animate,bake_anim_use_all_actions=False,
-                    bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0.)
+                    bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0.,**(fbx_options or {}))
         else:
             result=bpy.ops.wm.obj_export(filepath=str(path),export_selected_objects=True,export_triangulated_mesh=True)
         if 'FINISHED' not in result or not path.is_file():
@@ -156,7 +156,10 @@ class STITCH_OT_game_export(bpy.types.Operator):
             return {'CANCELLED'}
         try:
             for group in ([[o] for o in roots] if s.engine_separate else [roots]):
-                path=bake(ctx,group,s.engine_format,s.folder,s.engine_clip and not s.engine_physics and s.engine_format!='OBJ',s.engine_step,s.engine_physics)
+                if s.engine_format in engine_targets.TARGETS:
+                    path=engine_targets.export(ctx,group,s,bake)
+                else:
+                    path=bake(ctx,group,s.engine_format,s.folder,s.engine_clip and not s.engine_physics and s.engine_format!='OBJ',s.engine_step,s.engine_physics)
                 self.report({'INFO'},str(path))
         except (RuntimeError,OSError,ValueError,TypeError) as exc:
             self.report({'ERROR'},str(exc))
@@ -190,10 +193,18 @@ class STITCH_PT_game_export(bpy.types.Panel):
         s=ctx.scene.stitch
         for k in ('folder','engine_format','engine_separate'):
             ui.prop(s,k)
+        preset=s.engine_format in engine_targets.TARGETS
+        if preset:
+            ui.prop(s,'engine_skin')
+            ui.label(text='Weighted source mesh' if s.engine_skin else 'Evaluated visual mesh')
         ui.prop(s,'engine_physics')
         if s.engine_physics:
             ui.label(text='Simulation mesh + skin JSON per cloth')
-        elif s.engine_format!='OBJ':
+        if preset and s.engine_skin:
+            ui.prop(s,'engine_clip',text='Include joint animation')
+            if s.engine_clip:
+                ui.prop(s,'engine_step')
+        elif not s.engine_physics and s.engine_format!='OBJ':
             ui.prop(s,'engine_clip')
             if s.engine_clip:
                 ui.prop(s,'engine_step')

@@ -17,7 +17,7 @@ out.mkdir(exist_ok=True)
 
 
 def include_kernel(archive, prefix):
-    for name in ("atelier.cpp", "bridge.h", "edge_contact.h", "drape.h", "deform.h", "build_kernel.py"):
+    for name in ("atelier.cpp", "bridge.h", "edge_contact.h", "edge_gpu.h", "drape.h", "deform.h", "build_kernel.py"):
         archive.write(repo / "tools" / name, "tools/" + name)
     for name in ("atelier.dll", "atelier.so"):
         binary = repo / "godot/live" / name

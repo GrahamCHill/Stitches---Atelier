@@ -297,6 +297,16 @@ Use **F** to toggle a crosswind in the live cloth scene.
 
 **Game export** · Leave **Include runtime cloth** off for an evaluated mesh, optionally with a baked morph clip in GLB or FBX. Turn it on to write the current visual mesh plus an editable simulation mesh (`.stc`) and binding data (`.skin.json`) for each visible Cloth object. Bake and runtime simulation are mutually exclusive. The sidecars require a [compatible runtime](runtime/README.md). GLB, FBX and OBJ readers alone only load the visual mesh.
 
+### Unity and Unreal Engine
+
+Select a garment in Blender and open **Stitches — Atelier → Game export**. Choose **Unity • FBX** or **Unreal Engine • FBX**. Each export creates a new folder with an FBX, `atelier.json` and `IMPORT.txt`. Repeated exports leave earlier packages intact.
+
+- For a snapshot, leave **Keep armature** off. To export an existing weighted mesh, turn it on and keep the armature visible. Enable **Include joint animation** for the scene range. Check the manifest for trim that still needs bone attachments.
+- With **Include runtime cloth**, Unity packages put sidecars under `Assets/StreamingAssets`. Unreal packages put them under `Content`. Use the [runtime adapters](runtime/README.md) for those files. Neither preset automatically creates native cloth components.
+- Merge the Unity package's `Assets` folder into a project. Check [Unity's Model import settings](https://docs.unity3d.com/6000.0/Documentation/Manual/FBXImporter-Model.html) for unit conversion and blend shapes. For Unreal import the FBX from `Import` using [Convert Scene and Convert Scene Unit](https://dev.epicgames.com/documentation/en-us/unreal-engine/fbx-import-options-reference-in-unreal-engine).
+
+The [round-trip test](blender/tests/test_exchange.py) checks static and skinned exports in Blender. The [dress example](blender/examples/export_dress.py) packages a textured dress and its attached trim. Editor-side compatibility remains unverified.
+
 ### Cascadeur exchange
 
 1. Select the skinned garments and optional body mesh sharing one visible armature. In **Cascadeur • FBX**, use **Export selection for Cascadeur**. Enable **Include scene range** for joint motion.
@@ -326,6 +336,28 @@ To drive a different animation, instantiate `live_cloth.Actor(index)` from the t
 
 The Windows x64 fitting room uses a shared C++ kernel for continuous vertex-to-triangle and edge-to-edge tests against moving body and cloth geometry. The solver checks moving segments over the entire step using a bound on relative speed. The belt and other decorative meshes follow the solved cloth. Button seating has a separate constraint. The solver assumes linear vertex paths between poses. Grazing or simultaneous contacts, pre-existing intersections and motion outside that approximation can still clip. The dress uses nearest-surface body constraints and two-sided cloth contacts at 160 Hz, with continuous edge tests within those substeps. Without a compatible library the fallback uses discrete contacts. See [kernel build instructions](tools/LIVE.md).
 
+#### Dress throughput and display speed
+
+The benchmark runs four bodies with front, side and back views on an RTX 3060 under Windows. Godot uses a 1728 × 864 viewport and the native clients use 1600 × 800. The solver still runs eight substeps and nine constraint passes per substep. On Windows the shared library uses OpenCL for swept edge candidates when available. The CPU resolves contacts and can perform the entire search on its own.
+
+**New poses/s** measures one new simulated result per rendered frame with no frame cap. **Display FPS** uses a separate presentation loop. It redraws the latest completed mesh while the simulation targets 20 new poses per second. These are application timings from warmed-up runs, excluding video encoding. The figures combine 97 walk/run poses and 32 extreme-motion poses per avatar.
+
+| Runtime | New poses/s | Mean / p95 ms | Uncapped display FPS | 60 cap | 120 cap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Godot | 22.51 | 44.43 / 50.32 | 438.35 | 60.47 | 112.33 |
+| raylib | 28.68 | 34.87 / 38.98 | 128.44 | 58.29 | 105.41 |
+| SDL2 | 29.88 | 33.47 / 37.82 | 138.53 | 60.00 | 120.00 |
+| SDL3 | 29.52 | 33.87 / 37.69 | 120.36 | 60.00 | 118.95 |
+
+Nine Godot frames and two raylib frames exceeded the 50 ms target. Both raylib spikes occurred on the first frame of a sequence. All 2,064 sampled garment meshes matched the previous solver output byte for byte. No body, self, trim-to-body or belt-to-dress intersections were detected at those frames.
+
+![Godot dress benchmark replay with frame timings and front, side and back views](docs/media/dress-fps.gif)
+
+The [benchmark replay encoder](tools/media/dress_fps.py) combines captures with the corresponding per-frame measurements from separate timing runs. The GIF above is downsampled. See [Godot timing](godot/live/README.md#dress-timing) and [native timing](tools/LIVE.md#display-and-physics-benchmarks) to repeat these runs.
+
+<details>
+<summary>Earlier dress, hoodie, jacket and cargo benchmarks</summary>
+
 The target is one physics step every **50 ms**. This local Windows test used an RTX 3060, four bodies, three views each and a 1600 × 800 window. Times include simulation and drawing, with capture and frame pacing disabled. Each cell gives the mean and 95th percentile in milliseconds across 95 updates after two warm-up steps. These are measurements of the fitting room on one machine.
 
 | Runtime | Hoodie | Jacket | Cargo | Dress |
@@ -335,7 +367,9 @@ The target is one physics step every **50 ms**. This local Windows test used an 
 | SDL2 | 31.6 / 35.0 | 31.0 / 34.9 | 41.5 / 50.5 | 117.6 / 133.8 |
 | SDL3 | 31.5 / 33.9 | 31.6 / 34.9 | 42.5 / 51.3 | 116.0 / 129.7 |
 
-The gravity-driven dress exceeds the 50 ms target with four bodies. Recordings play at the simulation clock rate of 20 frames per second. The other columns show the earlier garment benchmarks. The jacket timing precedes the final 40 triangles added to close the pocket and placket ends.
+Before the broad phase and scheduling changes, the gravity-driven dress exceeded the 50 ms target with four bodies. Recordings play at the simulation clock rate of 20 frames per second. The other columns show the earlier garment benchmarks. The jacket timing precedes the final 40 triangles added to close the pocket and placket ends.
+
+</details>
 
 Use `--bench` with the native commands above or run `godot --path godot/live --resolution 1600x800 res://blocks.tscn -- --bench`. The GIFs are downsampled for the README. The [gallery encoder](tools/media/fitting_room.py) documents the capture folders and generates the stills, videos and GIFs.
 

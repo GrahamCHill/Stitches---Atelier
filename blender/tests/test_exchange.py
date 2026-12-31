@@ -68,6 +68,39 @@ with tempfile.TemporaryDirectory() as folder:
     metadata = json.loads(stc.with_suffix('.skin.json').read_text())
     assert [t['target'] for t in metadata['rigid_blender_local']] == [pad.name, second.name]
     assert float(stc.read_text().splitlines()[1].split()[-1]) == 1.
+    for fmt, label in [('UNITY', 'Unity'), ('UNREAL', 'Unreal')]:
+        scene.stitch.engine_format = fmt
+        for skinned in (False, True):
+            setting = scene.stitch
+            setting.engine_skin = skinned
+            setting.engine_physics = skinned
+            setting.engine_clip = skinned
+            prior = set((root/label).glob('*'))
+            assert bpy.ops.stitch.engine_export() == {'FINISHED'}
+            package, = set((root/label).glob('*')) - prior
+            meta = json.loads((package/'atelier.json').read_text())
+            assert meta['engine']==label and bool(meta['simulation'])==skinned
+            for part in meta['simulation']:
+                assert (package/part['mesh']).exists() and (package/part['binding']).exists()
+            model = package/meta['model']
+            before = set(bpy.data.objects)
+            frame = scene.frame_current
+            assert bpy.ops.import_scene.fbx(filepath=str(model), anim_offset=0.)=={'FINISHED'}
+            added = set(bpy.data.objects) - before
+            garment, = [o for o in added if o.type=='MESH']
+            assert bool(garment.find_armature())==skinned
+            if skinned:
+                returned=garment.find_armature()
+                assert returned.animation_data.action and returned.data.bones.get(bone.name)
+                assert len(garment.vertex_groups)>0
+                scene.frame_set(1)
+                assert abs(garment.dimensions.x-.5)<.001, garment.dimensions
+            else:
+                assert len(garment.data.vertices)==len(obj.data.vertices)
+            for o in added:bpy.data.objects.remove(o,do_unlink=True)
+            scene.frame_set(frame)
+            stitch.cascadeur.restore(ctx,[obj],obj)
+        print(label,'FBX round trip passed')
     assert bpy.ops.stitch.rigid_anchor(remove=True) == {'FINISHED'}
     assert cloth.settings.vertex_group_mass == 'Prior'
     assert abs(pins.weight(2)-.35) < .001

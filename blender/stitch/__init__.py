@@ -38,7 +38,8 @@ class StitchSettings(bpy.types.PropertyGroup):
     fit_hem: FloatProperty(name="Fitted hem below waist (cm)",default=15,min=4,max=40)
     fit_passes: IntProperty(name="Clearance refinements",default=1,min=0,max=2,
         description="Split each simulated face into four and correct penetration on each pass. Choose before attaching trim")
-    engine_format: EnumProperty(name="Format",items=[('GLB','glTF binary (.glb)',''),('FBX','FBX',''),('OBJ','Wavefront OBJ','')])
+    engine_format: EnumProperty(name="Format",items=[('GLB','glTF binary (.glb)',''),('FBX','FBX',''),('OBJ','Wavefront OBJ',''),('UNITY','Unity • FBX',''),('UNREAL','Unreal Engine • FBX','')])
+    engine_skin: bpy.props.BoolProperty(name='Keep armature',description='Export the original weighted mesh and rig with optional joint animation',default=False)
     rigid_target: PointerProperty(name="Rigid target", type=bpy.types.Object)
     engine_physics: bpy.props.BoolProperty(name="Include runtime cloth (.stc)", default=False)
     engine_clip: bpy.props.BoolProperty(name="Bake morph animation",default=False)

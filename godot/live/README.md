@@ -114,3 +114,7 @@ The prebuilt tracks are included. Regenerating them with `godot/tools/gait_data.
 ## Stress motion
 
 Use `--stress` for 32 poses that combine an 83° turn in each direction, a 96° knee bend, a jump and raised arms. Run `godot --path godot/live res://blocks.tscn -- --blocks-test "$PWD/frames/GodotStress" --stress` from the repository root. Pass the output folder followed by `--challenge` to both `godot/tools/check_blocks.py` and `godot/tools/check_trim.py` in Blender. The first script checks the moving cloth and cargo loads. The second checks attached trim against the body and the full belt against the dress.
+
+## Dress timing
+
+Run `godot --path godot/live res://blocks.tscn -- --bench --cut DRESS --timings /absolute/path/run.txt` using a writable output directory. Add `--stress` for the turn, squat and jump. With no presentation limit flag, each measured frame has a new physics result. Add `--render-fps 0`, `--render-fps 60` or `--render-fps 120` to redraw at an independent rate, using 0 for uncapped. The output then records pose number and interval in milliseconds. This mode holds the most recent solved mesh between 20 Hz updates. The Windows x64 GDExtension uses the system OpenCL GPU for the edge broad phase if available and falls back to CPU on failure. Set `ATELIER_CPU_ONLY=1` to test the CPU path.

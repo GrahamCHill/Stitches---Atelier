@@ -69,7 +69,7 @@ class Batch:
             if cut==3:covered=(y>.46)&(y<.56)&(abs(x)<.12)
             self.color[covered,:3]=[44,55,67]
 
-    def views(self,x,bases,zoom=None):
+    def views(self,x,bases,zoom=None,scale=1.):
         if self.kind==2:x=self.trim.deform(x)
         if zoom is not None:x=(x-zoom)*(8.8/1.12)
         x=np.ascontiguousarray(x,'f')
@@ -82,6 +82,7 @@ class Batch:
             n.fill(0)
             for i in self.faces.T:np.add.at(n,i,area)
             n=unit(n)
+        if scale!=1.:x=x*scale
         for j,base in enumerate(bases):
             if lib:
                 pos=np.empty((len(self.ids),3),'f')

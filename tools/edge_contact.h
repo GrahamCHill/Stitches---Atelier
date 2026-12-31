@@ -125,32 +125,49 @@ static bool edge_hit(Pair p,Pair q,Closest &hit,V &normal){
     }
     return false;
 }
+#include <functional>
+#include "edge_gpu.h"
 static void edge_pass(V*x,int count,const V*old,const V*body,const V*last,const int*skin,int ns,
-                      const int*cloth,int nc,int rigid,int*stats){
+                      const int*cloth,int nc,int rigid,int*stats,int nb=0, const std::function<void()>& predict={}){
     if(nc==0)return;
     thread_local EdgeTree tree;
     tree.refit(cloth,nc,old,x,rigid);
     if(tree.nodes.empty())return;
+    vector<pair<int,int>> candidates;
+    bool filtered=false;
+#ifdef _WIN32
+    if(nb>0&&rigid==count&&count>128&&ns>0){
+        static edge_gpu::Device gpu;
+        if(gpu.ready){
+            thread_local edge_gpu::Batch batch(gpu);
+            filtered=batch.run(tree,x,count,old,body,nb,last,skin,ns,cloth,nc,predict);
+            if(filtered){
+                for(int i=0;i<batch.result[0];i++)
+                    candidates.emplace_back(batch.result[1+2*i],batch.result[2+2*i]);
+                sort(candidates.begin(),candidates.end());
+            }
+        }
+    }
+#endif
+    if(filtered&&candidates.empty())return;
+    size_t pos=0;
     vector<V> delta(count);
     for(int self=0;self<2;self++){
         const V *p=self?old:last,*q=self?x:body;
         const int *faces=self?cloth:skin;
         int length=self?nc:ns;
         for(int k=0;k<length;k+=3){
+            if(filtered&&(pos>=candidates.size()||candidates[pos].first!=k+(self?ns:0)))continue;
             int i=faces[k],j=faces[k+1],l=faces[k+2];
             auto box=bounds(p,q,{i,j});
             box.first.add(p[l]);box.last.add(q[l]);
             if(!box.overlaps(tree.nodes[0].box))continue;
-            for(int h=0;h<(int)tree.nodes.size();){
-                auto &node=tree.nodes[h];
-                if(!box.overlaps(node.box)){h=node.next;continue;}
-                h++;
-                for(int r=node.start;r<node.end;r++){
+            auto test=[&](int r){
                     int idx=tree.ids[r];
                     auto &bb=tree.boxes[idx];
-                    if(!bb.overlaps(box))continue;
+                    if(!bb.overlaps(box))return;
                     auto [a,b]=tree.edges[idx];
-                    if(self&&((a==i||a==j||a==l)&&(b==i||b==j||b==l)))continue;
+                    if(self&&((a==i||a==j||a==l)&&(b==i||b==j||b==l)))return;
                     for(int z=0;z<3;z++){
                         int c=faces[k+z],d=faces[k+(z+1)%3];
                         if(self&&(c>=rigid||d>=rigid||a==c||a==d||b==c||b==d||min(c,d)<a))continue;
@@ -167,6 +184,18 @@ static void edge_pass(V*x,int count,const V*old,const V*body,const V*last,const 
                         if(self){apply(c,push*(v-1));apply(d,push*(-v));}
                         stats[self]++;stats[2]++;
                     }
+            };
+            if(filtered){
+                while(pos<candidates.size()&&candidates[pos].first==k+(self?ns:0))
+                    test(candidates[pos++].second);
+                continue;
+            }
+            for(int h=0;h<(int)tree.nodes.size();){
+                auto &node=tree.nodes[h];
+                if(!box.overlaps(node.box)){h=node.next;continue;}
+                h++;
+                for(int r=node.start;r<node.end;r++){
+                    test(r);
                 }
             }
         }

@@ -19,6 +19,14 @@ The fitted bodice and waist support a freely simulated skirt in the DRESS exampl
 
 The shared C++ kernel accelerates skinning, distance constraints, vertex-face continuous collision detection, button seating and three-view shading. It sweeps against moving body and non-neighbour cloth faces. It also sweeps cloth edges against moving body edges and disjoint cloth edges. Grazing contacts, degenerate geometry or initial overlaps can escape the finite solver iterations. The trim follows the underlying garment triangles. To run the timing test without encoding or sleeping, add `--bench`. For a single actor, add `--solo`.
 
+### Display and physics benchmarks
+
+The Windows x64 kernel tries the system OpenCL GPU for swept edge candidate selection. A separating axis must hold at both ends of the substep. The CPU checks remaining pairs in their original order. If OpenCL is unavailable, a queue fails or the candidate list overflows, the full CPU search runs instead. Set `ATELIER_CPU_ONLY=1` before launch to force CPU operation. First use may compile the OpenCL program.
+
+For a timed run with one newly solved mesh per rendered frame, append `--outfit DRESS --bench --timings frames/raylibRealRun.txt` to the raylib command. Repeat with `--stress` and a different output path. For independent presentation, add `--render-fps 0`, `--render-fps 60` or `--render-fps 120`. Zero removes the display cap. All three modes retain 20 simulation updates per second and eight physics substeps per update. Each output line contains the zero-based pose number and the presentation interval in milliseconds. Repeated numbers are redraws of the current solution. Create the output directory before starting. Use the same flags with SDL2 or SDL3.
+
+### Building the kernel
+
 The Windows x64 archive contains atelier.dll. Rebuild with `python tools/build_kernel.py` using Godot 4.5.1 to generate the extension header and the Visual Studio x64 C++ tools or a Linux x86-64 C++17 compiler. The same library works in both projects. Without the library the Python client runs a slower discrete contact fallback. Regenerate trim with `python tools/game_trim.py` after changing any rest geometry.
 
 ## Stress motion

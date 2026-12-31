@@ -35,6 +35,19 @@ def check():
     layers=np.vstack([patch, np.array(plane(.005))*.1])
     folded,hits=solve(layers,layers,empty,empty,gravity=9.81,waist=.00025)
     assert hits[1]>0 and folded[:3,1].max()<-.001
+    # Cross two edges with no endpoint hitting a face. More than 128
+    # vertices exercises the GPU candidate list on supported machines.
+    blade=np.array([[-.05,0,.031],[.05,0,.031],[0,.002,.05]])
+    barrier=np.array([[0,-.05,0],[0,.05,0],[.002,0,-.05]])
+    start=np.vstack([blade]+[patch+[i,0,0] for i in range(1,43)])
+    end=start.copy()
+    end[:2,2]=-.03
+    for same in [False,True]:
+        first=np.vstack([start,barrier]) if same else start
+        last=np.vstack([end,barrier]) if same else end
+        obstacle=empty if same else barrier
+        _,crossings=solve(first,last,obstacle,obstacle,gravity=0,waist=-1.)
+        assert crossings[2]>0 and crossings[int(same)]>0, crossings
     print('Drape gravity, free target independence, moving surface and self-contact passed')
 
 

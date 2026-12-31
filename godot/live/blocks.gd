@@ -84,6 +84,7 @@ func load_actor(index):
     actors.append(actor)
 
 func bind_animation(index: int, skeleton: Skeleton3D, mapping: Dictionary = {}) -> bool:
+    finish_dress(4)
     if index<0 or index>=actors.size() or not actors[index].driver.bind(skeleton,mapping):
         return false
     actors[index].external = true
@@ -137,9 +138,21 @@ func surface(track: Dictionary,x: PackedVector3Array,index: int,body: bool):
     else:
         var verts = PackedVector3Array()
         var smooth = PackedVector3Array()
-        for id in track.remap:
-            verts.append(x[id])
-            smooth.append(normals[id])
+        if track.contact_native:
+            var n=track.remap.size()
+            var buf=PackedInt32Array([x.size(),-5,n,0,0,0,0,0]).to_byte_array()
+            buf.append_array(x.to_byte_array())
+            buf.append_array(normals.to_byte_array())
+            buf.append_array(track.remap.to_byte_array())
+            var offset=buf.size()
+            buf.resize(offset+24*n)
+            var data=ClassDB.class_call_static("AtelierKernel","compute",buf)
+            verts=data.slice(offset,offset+12*n).to_vector3_array()
+            smooth=data.slice(offset+12*n).to_vector3_array()
+        else:
+            for id in track.remap:
+                verts.append(x[id])
+                smooth.append(normals[id])
         arrays[Mesh.ARRAY_VERTEX] = verts
         arrays[Mesh.ARRAY_NORMAL] = smooth
         arrays[Mesh.ARRAY_TEX_UV] = track.uv
@@ -206,6 +219,24 @@ func jacket_target(actor: Dictionary, track: Dictionary, height: float):
     var working = track.duplicate()
     working.points = x
     return actor.driver.skin(working)
+
+# The workers only read the sampled matrices and build new mesh resources.
+# Present the completed resources on the main thread before sampling again.
+var pending_job=-1
+func begin_dress(count):
+    for i in count:sample_pose(i)
+    pending_job=WorkerThreadPool.add_group_task(compute_actor,count,count,true)
+
+func finish_dress(count):
+    if pending_job<0:return
+    WorkerThreadPool.wait_for_group_task_completion(pending_job)
+    pending_job=-1
+    for i in count:present_actor(i)
+
+func _exit_tree():
+    if pending_job>=0:
+        WorkerThreadPool.wait_for_group_task_completion(pending_job)
+        pending_job=-1
 
 func update_all(count=4):
     for i in count: sample_pose(i)
@@ -287,6 +318,34 @@ func present_actor(index):
         pair[1].mesh = actor.models[1]
         pair[2].mesh = actor.models[2]
 
+# Count displayed frames separately from unique physics states.
+func render_clock(count,steps,limit,path):
+    Engine.max_fps=limit
+    var records=PackedStringArray()
+    frame=0
+    update_all(count)
+    var tick=0
+    var start=Time.get_ticks_usec()
+    var before=start
+    frame=1
+    begin_dress(count)
+    while true:
+        if tick+1<steps and before-start>=(tick+1)*50000:
+            finish_dress(count)
+            tick+=1
+            if tick+1<steps:
+                frame=tick+1
+                begin_dress(count)
+        await RenderingServer.frame_post_draw
+        var now=Time.get_ticks_usec()
+        records.append("%d,%.6f"%[tick,(now-before)*.001])
+        before=now
+        if tick==steps-1 and now-start>=steps*50000:break
+    var output=FileAccess.open(path,FileAccess.WRITE)
+    output.store_string("\n".join(records)+"\n")
+    output.close()
+    print("Render cap ",limit," frames ",records.size()," fps ",records.size()*1e6/(before-start)," physics ",steps*1e6/(before-start))
+
 func _ready():
     hardware.shader = Shader.new()
     hardware.shader.code = """shader_type spatial;
@@ -360,17 +419,52 @@ void fragment(){
     if "--bench" in args:
         test = true
         var count = 1 if "--solo" in args else 4
+        var timed = "--timings" in args
+        if "--stress" in args:
+            stress=true
+            challenge=true
+            for i in count:
+                for pair in actors[i].views:
+                    pair[0].get_parent().scale=Vector3.ONE*.86
+                var source=actors[i].driver.rig.duplicate()
+                add_child(source)
+                if not bind_animation(i,source):
+                    get_tree().quit(1)
+                    return
         for c in 4:
+            if "--cut" in args and CUTS[c]!=args[args.find("--cut")+1]:continue
             cut = c
             var times = []
-            for f in 97:
-                frame = f
-                var start = Time.get_ticks_usec()
+            var steps=32 if stress else 97
+            frame=0
+            if timed:
                 update_all(count)
                 await RenderingServer.frame_post_draw
-                if f>1: times.append((Time.get_ticks_usec()-start)*.001)
+                for i in count:actors[i].tracks[c+1].solver.reset()
+            if c==3 and timed and "--render-fps" in args:
+                await render_clock(count,steps,int(args[args.find("--render-fps")+1]),args[args.find("--timings")+1])
+                continue
+            var start=Time.get_ticks_usec()
+            if c==3:begin_dress(count)
+            for f in steps:
+                if c==3:
+                    finish_dress(count)
+                    if f+1<steps:
+                        frame=f+1
+                        begin_dress(count)
+                else:
+                    frame=f
+                    update_all(count)
+                await RenderingServer.frame_post_draw
+                var now=Time.get_ticks_usec()
+                if timed or f>1:times.append((now-start)*.001)
+                start=now
+            if timed:
+                var log_file=FileAccess.open(args[args.find("--timings")+1],FileAccess.WRITE)
+                for ms in times:log_file.store_line(str(ms))
+                log_file.close()
             times.sort()
-            print("Benchmark ",count," ",CUTS[c]," mean ms ",times.reduce(func(a,b):return a+b)/times.size()," p95 ",times[90])
+            print("Benchmark ",count," ",CUTS[c]," mean ms ",times.reduce(func(a,b):return a+b)/times.size()," p95 ",times[ceili(times.size()*.95)-1])
         get_tree().quit()
         return
     if "--blocks-test" in args:
@@ -431,14 +525,21 @@ func _process(dt):
     elapsed += dt
     if elapsed >= .05:
         elapsed = fmod(elapsed,.05)
-        update_all()
-        frame = (frame+1)%97
+        if cut==3:
+            if pending_job>=0:
+                finish_dress(4)
+                frame = (frame+1)%97
+            begin_dress(4)
+        else:
+            update_all()
+            frame = (frame+1)%97
 
 func _input(e):
     if test or not e is InputEventKey or not e.pressed or e.echo: return
     if e.keycode == KEY_ESCAPE: get_tree().change_scene_to_file("res://main.tscn")
     if e.keycode == KEY_SPACE: paused = not paused
     if e.keycode in [KEY_1,KEY_2,KEY_3,KEY_4]:
+        finish_dress(4)
         cut = e.keycode-KEY_1
         frame = 0
     if cut==1 and e.keycode in [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B,KEY_N]:

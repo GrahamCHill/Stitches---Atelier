@@ -13,8 +13,7 @@ from live_cloth import Actor
 from cloth_contacts import regression
 
 
-def draw(engine,actors,cut,tick,out=None,draw_frame=True):
-    if draw_frame:engine.start()
+def submit(actors,cut,tick,out=None,draw_frame=True):
     def advance(pair):
         i,actor=pair
         if cut==1 and not actor.stress:
@@ -31,13 +30,10 @@ def draw(engine,actors,cut,tick,out=None,draw_frame=True):
         if len(actors)==1:bases=[(-1.36+1.36*j,1.17,0) for j in range(3)]
         commands=[]
         for k,batch in enumerate(actor.batches[cut]):
-            for base,data in zip(bases,batch.views(body if k==0 else x,bases)):
-                if actor.stress:
-                    data[0][:]=(data[0]-base)*.86+base
+            for data in batch.views(body if k==0 else x,bases,scale=.86 if actor.stress else 1.):
                 commands.append((cut if k==1 else -1,data))
         return commands
-    for commands in pool.map(advance,enumerate(actors)):
-        for style,data in commands:engine.draw(style,*data)
+    return [pool.submit(advance,pair) for pair in enumerate(actors)]
 
 
 pool=ThreadPoolExecutor(max_workers=4)
@@ -66,6 +62,39 @@ def present(engine,pipe):
     return True
 
 
+def render_clock(engine,actors,limit,log):
+    """Present at the requested rate while preserving each 50 ms cloth step."""
+    count=32 if actors[0].stress else 97
+    pending=submit(actors,3,0)
+    batches=[f.result() for f in pending]
+    tick=0
+    records=[]
+    before=start=time.perf_counter()
+    deadline=start
+    while True:
+        if tick+1<count and before-start >= .05*(tick+1):
+            batches=[f.result() for f in pending]
+            tick+=1
+        if pending is not None and (not records or records[-1][0]!=tick):
+            pending=submit(actors,3,tick+1) if tick+1<count else None
+        engine.start()
+        for batch in batches:
+            for style,data in batch:engine.draw(style,*data)
+        if not present(engine,None):return
+        if limit:
+            deadline+=1/limit
+            delay=deadline-time.perf_counter()
+            if delay>.001:time.sleep(delay-.0006)
+            while time.perf_counter()<deadline:pass
+            if delay < -1/limit:deadline=time.perf_counter()
+        now=time.perf_counter()
+        records.append((tick,(now-before)*1000))
+        before=now
+        if tick==count-1 and now-start>=count*.05:break
+    np.savetxt(log,records,fmt=['%d','%.6f'],delimiter=',')
+    print('Render cap',limit,'frames',len(records),'fps',len(records)/(now-start),'physics',count/(now-start))
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('backend',choices=['raylib','SDL2','SDL3','test'])
@@ -74,11 +103,17 @@ def main():
     parser.add_argument('--outfit',choices=gfx.cuts)
     parser.add_argument('--angles',action='store_true',help='Capture three close views of body A')
     parser.add_argument('--bench',action='store_true')
+    parser.add_argument('--timings',type=Path,help='Write measured frame intervals in ms for --bench --outfit')
+    parser.add_argument('--render-fps',type=int,choices=[0,60,120],help='Benchmark separate display clock, 0 means uncapped')
     parser.add_argument('--solo',action='store_true')
     parser.add_argument('--stress',action='store_true',help='Fast turn, deep squat and jump')
     opts=parser.parse_args()
     if opts.angles and (not opts.capture or opts.backend=='test'):
         parser.error('--angles requires --capture and a renderer')
+    if opts.timings and (not opts.bench or not opts.outfit or opts.capture):
+        parser.error('--timings needs --bench --outfit and no capture')
+    if opts.render_fps is not None and (not opts.timings or opts.outfit!='DRESS' or opts.backend=='test'):
+        parser.error('--render-fps needs a renderer, --timings, --bench and --outfit DRESS')
     gfx.W,gfx.H=1600,800
     out=opts.capture
     regression()
@@ -91,6 +126,10 @@ def main():
     engine=None
     if opts.backend=='raylib':engine=gfx.Ray(bool(out or opts.bench))
     elif opts.backend!='test':engine=gfx.SDL(int(opts.backend[-1]),opts.library,bool(out or opts.bench))
+    if opts.render_fps is not None and isinstance(engine,gfx.SDL):
+        # A synchronized GL swap would silently impose the desktop refresh rate.
+        result=engine.call('GL_SetSwapInterval',[ct.c_int],ct.c_int if engine.version==2 else ct.c_bool,0)
+        print('Swap interval disabled',result==0 if engine.version==2 else bool(result))
     try:
         while True:
             for cut,style in enumerate(gfx.cuts):
@@ -114,15 +153,39 @@ def main():
                         '-s',f'{gfx.W}x{gfx.H}','-r','20','-i','-','-threads','3','-preset','veryfast',
                         '-c:v','libx264','-crf','16','-pix_fmt','yuv420p',str(out/(style+'.mp4'))],stdin=subprocess.PIPE)
                 try:
-                    start=time.perf_counter()
+                    if opts.timings:
+                        warm=[f.result() for f in submit(actors,cut,0,None,engine is not None)]
+                        if engine:
+                            engine.start()
+                            for batch in warm:
+                                for style_id,data in batch:engine.draw(style_id,*data)
+                            if not present(engine,None):return
+                        for actor in actors:actor.reset(cut)
+                    if opts.render_fps is not None:
+                        render_clock(engine,actors,opts.render_fps,opts.timings)
+                        continue
+                    start=before=time.perf_counter()
                     times=[]
-                    for tick in range(32 if opts.stress else 97):
-                        before=time.perf_counter()
-                        draw(engine,actors,cut,tick,out,engine is not None)
-                        if engine and not present(engine,pipe.stdin if pipe else None):return
-                        if tick>1:times.append((time.perf_counter()-before)*1000)
-                        if not out and not opts.bench:time.sleep(max(0,start+.05*(tick+1)-time.perf_counter()))
-                    print('Benchmark',len(actors),style,'mean ms',np.mean(times),'p95',np.percentile(times,95))
+                    count=32 if opts.stress else 97
+                    pending=submit(actors,cut,0,out,engine is not None)
+                    for tick in range(count):
+                        # Dynamic arrays belong to this frame. The following
+                        # step can run concurrently with the graphics calls.
+                        batches=[f.result() for f in pending]
+                        if tick+1<count:
+                            pending=submit(actors,cut,tick+1,out,engine is not None)
+                        if engine:
+                            engine.start()
+                            for commands in batches:
+                                for style_id,data in commands:engine.draw(style_id,*data)
+                            if not present(engine,pipe.stdin if pipe else None):return
+                        now=time.perf_counter()
+                        times.append((now-before)*1000)
+                        before=now
+                        if not out and not opts.bench:time.sleep(max(0,start+.05*(tick+1)-now))
+                    if opts.timings:np.savetxt(opts.timings,times,fmt='%.6f')
+                    sample=times if opts.timings else times[2:]
+                    print('Benchmark',len(actors),style,'mean ms',np.mean(sample),'p95',np.percentile(sample,95))
                     print(opts.backend,style,tick+1,'steps',round(time.perf_counter()-start,2),
                           'seconds, contacts',sum(a.contacts.hits for a in actors),flush=True)
                 finally:

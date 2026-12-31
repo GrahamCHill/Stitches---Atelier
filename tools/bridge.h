@@ -19,6 +19,20 @@ static void call(void*,void*,const void*const*args,int64_t argc,void*ret,GDExten
     FN(VariantDuplicate,"variant_duplicate")(args[0],ret,false);
     int *data=(int*)FN(PackedByteArrayOperatorIndex,"packed_byte_array_operator_index")(ptr(bytes)(ret),0);
     int n=data[0],nb=data[1],nf=data[2],ns=data[3];
+    if(nb==-5){
+        // Expand UV seam duplicates from the solved position and normal buffers.
+        if(n<=0||nf<=0||size!=32+24LL*n+28LL*nf)return;
+        V*points=(V*)(data+8);
+        int*ids=(int*)(points+2*n);
+        V*dest=(V*)(ids+nf);
+        for(int i=0;i<nf;i++){
+            if(unsigned(ids[i])>=unsigned(n))return;
+            dest[i]=points[ids[i]];
+            dest[i+nf]=points[n+ids[i]];
+        }
+        err->error=GDEXTENSION_CALL_OK;
+        return;
+    }
     if(nb==-4){
         int count=data[4];
         if(n<=0||count<=0||nf<=0||ns<=0||size!=52+48LL*n+24LL*count+4LL*nf+4LL*ns)return;
