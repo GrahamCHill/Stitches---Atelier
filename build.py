@@ -68,7 +68,8 @@ with tempfile.TemporaryDirectory() as tmp:
         run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", seating,
             marker="Button seating and edge registration passed")
         for name, marker in [("test_regions.py", "Partial cloth passed"),
-                             ("test_wraps.py", "Scarf and waist tie passed")]:
+                             ("test_panels.py", "All preset pieces passed"),
+                             ("test_wraps.py", "Scarves, ribbons and pins passed")]:
             script = shutil.copy(repo / "blender/tests" / name, tests)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", script,
                 marker=marker)
@@ -76,6 +77,9 @@ with tempfile.TemporaryDirectory() as tmp:
         examples.mkdir()
         shutil.copytree(repo / "blender/assets", work / "blender/assets")
         shutil.copy(repo / "blender/examples/stride.py", examples)
+        measured = shutil.copy(repo / "blender/tests/test_measured_hood.py", tests)
+        run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", measured,
+            marker="Measured hood edit passed")
         for name, passed in [("footwear_motion.py", "Generated lower-body rig passed"),
                              ("motion_demo.py", "Checked 85 closure frames")]:
             script = shutil.copy(repo / "blender/examples" / name, examples)
@@ -143,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
             z.write(repo / "tools/LIVE.md", "README.md")
             for folder in (repo / "runtime", repo / "runtime/examples"):
                 for src in sorted(folder.iterdir()):
-                    if src.is_file() and (src.suffix in {".cpp", ".hpp", ".stc", ".gd", ".tscn", ".godot", ".cs", ".h"} or
+                    if src.is_file() and (src.suffix in {".c", ".rs", ".cpp", ".hpp", ".stc", ".gd", ".tscn", ".godot", ".cs", ".h"} or
                                           src.name in {"CMakeLists.txt", "README.md", "buttons.skin.json", "zip.skin.json"}):
                         z.write(src, src.relative_to(repo))
             for name in ("live_gallery.py", "native_gallery.py", "live_cloth.py", "test_drape.py",

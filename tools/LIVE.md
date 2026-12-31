@@ -1,6 +1,6 @@
 # Stitches — Atelier | Live cloth for raylib, SDL2 and SDL3
 
-For C++17 examples that load individual STC garments, see [raylib and SDL](../runtime/README.md#filled-garment-examples).
+For the [C11 library and Rust caller](../runtime/README.md#native) or C++17 examples that load individual STC garments, see [raylib and SDL](../runtime/README.md#filled-garment-examples).
 
 Run from the repository or extracted archive root with Python 3.11 or newer. The clients load the four rest meshes and fabric maps in `godot/live`. They run a shared Python solver locally without launching Godot or reading recorded poses. SDL needs a desktop OpenGL compatibility context and a matching shared library. Substitute the installed library paths below.
 

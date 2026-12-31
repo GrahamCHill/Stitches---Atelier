@@ -6,6 +6,7 @@ from mathutils import Vector
 
 
 from .patterns import extend, SLEEVES
+from . import panel_cut
 from . import tools, accessories, atelier, trim, closures, motion, game_export, anchors, cascadeur, autofit, live, details, drape_finish, shell
 
 CUTS = [
@@ -153,11 +154,22 @@ def draft(ctx, s):
                 points.append((side*offset + u*half, 0, h/100))
                 if i and j:
                     faces.append((k-n-2, k-n-1, k, k-1))
+    arm=round(19*rows/(top+bottom))
+    length=max(.1,s.sleeve_length/100) if s.sleeve_length else {'TEE':.235,'GOWN':.31}.get(s.style,.54)
+    split=s.style=='JACKET' or (s.split and not skirt)
+    groups,info=panel_cut.extras(points,faces,s,n,rows,arm,length,split)
     obj = create(ctx, "Stitches — Atelier | Flat " + s.style, points, faces, ctx.scene.cursor.location)
+    for key,value in info.items():
+        obj[key]=value
+    for name,ids in groups.items():
+        obj.vertex_groups.new(name=name).add(list(ids),1.,'REPLACE')
     obj["inseam"] = s.inseam/100
-    obj["split"]=s.style=='JACKET' or (s.split and not skirt)
+    obj["split"]=split
     obj["opening"]=s.opening/100
-    obj["sleeve_length"]=max(.1,s.sleeve_length/100) if s.sleeve_length else {'TEE':.235,'GOWN':.31}.get(s.style,.54)
+    obj["sleeve_length"]=length
+    obj["pattern_count"]=len(points)
+    basis=obj.data.attributes.new("panel_rest","FLOAT_VECTOR","POINT")
+    basis.data.foreach_set("vector",[x for p in points for x in p])
     obj["cuff"]=s.cuff
     obj["relaxed_cut"]=s.relaxed_cut
     obj["gathers"]=s.gathers/100
@@ -171,12 +183,12 @@ def draft(ctx, s):
     obj.show_wire = True
 
 
-def sew(ctx, src):
+def sew(ctx, src, reference=False):
     n, rows, offset, skirt, arm = src["draft"]
     n, rows, arm = int(n), int(rows), int(arm)
-    flat = [v.co.copy() for v in src.data.vertices]
-    if len(flat) != 2*(n+1)*(rows+1):
-        raise ValueError("Keep the original pattern vertex count and order")
+    flat=([v.vector.copy() for v in src.data.attributes['panel_rest'].data]
+          if reference else [v.co.copy() for v in src.data.vertices])
+    flat,panels,placket=panel_cut.unpack(src,flat,n,rows,arm)
     points, faces, uv, pins = [], [], [], []
     layout,grain = [],[]
     front, grid = {}, {}
@@ -243,7 +255,8 @@ def sew(ctx, src):
                 grid[side,j,i] = index
                 if jacket and side == -1 and i == n//2:
                     grid[0,j,i] = len(points)
-                    points.append(Vector((x+spread*2, y, p.z)))
+                    delta=placket[j] if placket else Vector()
+                    points.append(Vector((x+spread*2, y, p.z))+delta)
                     layout.append(layout[index])
                     grain.append(grain[index])
                 ids.append(index)
@@ -258,7 +271,8 @@ def sew(ctx, src):
                         uv.append((.02+.96*(q.x-min_x)/scale, .02+.96*(q.z-min_z)/scale))
     from .patterns import shape
     shape(src, points, grid, rows, n)
-    extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain)
+    extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain, panels)
+    if reference:return points
     obj = create(ctx, "Stitches — Atelier | " + src["cut"], points, faces, src.location)
     obj["cut"] = src["cut"]
     for field in ("sleeve_length","opening","split","cuff","gathers","pleats"):
@@ -353,6 +367,22 @@ class STITCH_OT_build(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class STITCH_OT_pick_panel(bpy.types.Operator):
+    bl_idname='stitch.pick_panel'
+    bl_label='Select pattern piece'
+    bl_options={'UNDO'}
+    piece:bpy.props.StringProperty()
+
+    def execute(self,ctx):
+        obj=ctx.object
+        if ctx.mode!='EDIT_MESH' or self.piece not in obj.vertex_groups:
+            return {'CANCELLED'}
+        bpy.ops.mesh.select_all(action='DESELECT')
+        obj.vertex_groups.active_index=obj.vertex_groups[self.piece].index
+        bpy.ops.object.vertex_group_select()
+        return {'FINISHED'}
+
+
 class STITCH_PT_sidebar(bpy.types.Panel):
     bl_order = 1
     bl_label = "Stitches — Atelier"
@@ -363,6 +393,11 @@ class STITCH_PT_sidebar(bpy.types.Panel):
     def draw(self, context):
         ui = self.layout
         if context.mode == 'EDIT_MESH':
+            if 'pattern_count' in context.object:
+                ui.label(text='Edit panels in X and Z')
+                for group in context.object.vertex_groups:
+                    ui.operator('stitch.pick_panel',text=group.name).piece=group.name
+                return
             if context.object.get('board_target'):
                 board.draw(ui)
             tools.draw(ui, context.scene.stitch, True)
@@ -370,6 +405,13 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         ui.enabled = context.mode == 'OBJECT'
         s = context.scene.stitch
         obj = context.active_object
+        if obj and 'pattern_count' in obj:
+            box=ui.box()
+            box.label(text=f"{len(obj.vertex_groups)} pieces • Tab to edit")
+            box.prop(s,'body')
+            if s.body:
+                box.operator('stitch.fit_avatar',text='Sew and fit selected draft').use_draft=True
+            box.operator('stitch.build',text='Sew and add cloth').action='SEW'
         if obj and obj.get('stitch_render_surface'):
             ui.label(text="Render surface • varying topology")
             ui.prop(s,'layer_check')
@@ -417,6 +459,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
             if s.style in SLEEVES:ui.prop(s,'taper')
             if s.style=='HOODIE':ui.prop(s,'hood_down')
         ui.operator('stitch.fit_avatar',icon='MOD_CLOTH')
+        if s.body:
+            ui.operator('stitch.fit_avatar',text='Draft for avatar').draft_only=True
         if obj and obj.get('stitch_fitted'):
             for k in ('fit_collar','fit_welts','fit_trim'):ui.prop(s,k)
             ui.operator('stitch.bound_details')
@@ -473,7 +517,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
 from . import wraps, regions, wardrobe, footwear, board, studio, stamps
 classes = (stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + wraps.classes + regions.classes + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
-           tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
+           tools.freeform.STITCH_OT_trace, STITCH_OT_pick_panel, STITCH_PT_sidebar)
 
 
 def register():

@@ -1,5 +1,9 @@
 name: Build and test Stitches — Atelier
-on: [push, pull_request, workflow_dispatch]
+# Build every pushed branch or tag, including documentation-only changes.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -34,11 +38,42 @@ jobs:
           Expand-Archive godot.zip engine
           "BLENDER=$PWD/tools/$b/blender.exe" >> $env:GITHUB_ENV
           "GODOT=$PWD/engine/$g`_console.exe" >> $env:GITHUB_ENV
+      - name: Test the C library, Rust caller and C++ adapter
+        shell: pwsh
+        run: |
+          cmake -S runtime -B build-c -DSTITCH_CPP=OFF
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build-c --config Release
+          if ($LASTEXITCODE) { exit 1 }
+          ctest --test-dir build-c -C Release --output-on-failure
+          if ($LASTEXITCODE) { exit 1 }
+          rustc --edition=2021 runtime/examples/cloth.rs -L build-c/Release -o build-c/Release/cloth.exe
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($sample in 'buttons','zip') {
+            ./build-c/Release/cloth.exe "runtime/$sample.stc"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          cmake -S runtime -B build-adapters -DSTITCH_KERNEL=ON
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build-adapters --config Release
+          if ($LASTEXITCODE) { exit 1 }
+          ctest --test-dir build-adapters -C Release --output-on-failure
       - name: Compile the shared cloth kernel
         run: python tools/build_kernel.py
-      - name: Build Blender extension and Godot project, then test both
+      - name: Build Blender, Godot and native packages and run checks
         id: build
-        run: python build.py
+        run: python -u build.py
+      - name: Check package contents and list downloads
+        shell: pwsh
+        run: |
+          $version = "${{ steps.build.outputs.version }}"
+          "## Stitches — Atelier $version" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($kind in 'Blender','Godot','Native') {
+            $file = Get-Item "artifacts/Stitches-Atelier-$kind-$version.zip" -ErrorAction Stop
+            python -m zipfile -t $file.FullName
+            if ($LASTEXITCODE) { exit 1 }
+            "- $($file.Name) ($($file.Length) bytes)" >> $env:GITHUB_STEP_SUMMARY
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Stitches-Atelier-Blender

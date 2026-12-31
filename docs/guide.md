@@ -12,14 +12,14 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 
 | Download | Purpose | How to use it |
 | --- | --- | --- |
-| **Stitches-Atelier-Blender-4.3.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitches — Atelier. |
-| **Stitches-Atelier-Godot-4.3.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](../godot/live/README.md). |
+| **Stitches-Atelier-Blender-4.4.0.zip** | Design garments in Blender 5.1 | Keep the ZIP intact. Select **Preferences > Add-ons > Install from Disk** and enable Stitches — Atelier. |
+| **Stitches-Atelier-Godot-4.4.0.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](../godot/live/README.md). |
 
 The raylib and SDL client bundle is available from the **Stitches-Atelier-Native** Actions artifact or via `python build.py native`. See [native setup](../tools/LIVE.md) and the [C++17 examples for raylib, SDL2 and SDL3](../runtime/README.md#filled-garment-examples).
 
-## Scarves, waist ties and frozen regions
+## Scarves, pins and frozen regions
 
-[Arrange a wrap and reduce a cloth simulation](../tutorials/07-wraps-and-regions.md).
+[Drape a scarf](../tutorials/07-wraps-and-regions.md#drape-a-scarf) · [Animate pins](../tutorials/07-wraps-and-regions.md#place-your-own-pins) · [Create bows and ribbons](../tutorials/07-wraps-and-regions.md#bows-and-ribbons) · [Freeze fitted areas](../tutorials/07-wraps-and-regions.md#simulate-only-the-loose-fabric)
 
 ## On coat hangers
 
@@ -197,11 +197,22 @@ The thin lines between open panels represent fastening links. If the row extends
 
 </details>
 
+### Edit a measured draft
+
+1. Select an upright A- or T-pose body facing negative Y. Set **Avatar** in **Preset blocks**, pick **Hoodie**, set your sleeve length and ease, and choose **Draft for avatar**. The measured pieces appear beside the character.
+2. In front view, press **Tab** and select **Left hood** in the sidebar. The curved outer edge frames the face. The inner edges join at the crown. To lengthen the hood, move the upper rows along Z with proportional editing limited to connected vertices. Repeat on **Right hood**. The two edges share sewn vertices, so their offsets are averaged.
+3. Return to Object Mode. With the flat mesh selected, choose **Sew and fit selected draft**. **Auto fit to avatar** starts a fresh block. Keep the flat source in the Outliner so you can unhide it and try another cut.
+4. Play from frame 1. Inspect the neckline, shoulders and cuffs on your own character. Pause before **Make game copy**. The [Blender recording](media/hoodie-panels.gif) uses scripted input, a raised crown on both halves and a time-compressed cloth preview.
+
+All 13 preset blocks have named, disconnected pieces. T-shirts and sleeved dresses add two sleeves. An open jacket has two front panels, a back and two sleeves. Cargo trousers use two pelvic panels and a wraparound piece for each leg. Skirts and sleeveless blocks have a front and back. Optional pockets, closures and trim are separate additions.
+
+Preset editing uses fixed grids in X and Z. Keep the original row order and vertex count. The attachment rows follow the parent armhole, neckline or hip seam. Clearance modifiers can limit inward edits. Use **Freeform patterns** for different topology or seam layouts.
+
 ### Draft a dress
 
 [![Blender viewport showing flat dress panels, simulated drape and the triangulated game mesh](media/blender-interface.gif)](media/blender-interface.gif)
 
-Choose **Sleeved dress** and click **Draft panels**. Edit the panels in front view, then click **Sew and add cloth**. Play from frame 1 and pause when the fabric settles. **Make game copy** creates a triangulated mesh.
+Choose **Sleeved dress** and click **Draft panels**. The front and back sit in the middle with a sleeve on each side. In front view, select a sleeve’s bottom row in Edit Mode and scale it along X about its median to change the cuff width. Move it along Z to change the length. Keep the vertex count and row order intact. Return to Object Mode and click **Sew and add cloth**. Play from frame 1 and pause when the fabric settles. **Make game copy** creates a triangulated mesh.
 
 For a custom design, start with [your own pattern](blender-guide.md#make-your-own). For a rigged character or an animated export, see [automatic fitting](blender-guide.md#automatic-fit) and [game export](blender-guide.md#game-export).
 

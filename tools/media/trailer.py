@@ -29,13 +29,13 @@ scenes=[
     ("cover.jpg",2.5,1,"",""),
     ("blender-hoodie.gif",9,3,"01    /    PATTERN","Draw and sew a hoodie on a character"),
     ("buttons.gif",6.8,1,"02    /    FASTENERS","Close each button independently"),
-    ("knot-pins.gif",3.5,1,"03    /    STYLING","Move the knot and adjust each loop"),
+    ("bow-ribbon.png",3.5,1,"03    /    ACCESSORIES","Shape a bow and finish the ribbon ends"),
     ("fitting-room.gif",4.8,1,"04    /    MOTION","Check the fit from three angles in Godot"),
     ("game-studio.jpg",3.2,1,"05    /    DETAIL","Inspect the game meshes under studio lighting"),
     ("cover.jpg",2,1,"","")]
 args,graph=[],[]
 for i,(file,seconds,speed,chapter,line) in enumerate(scenes):
-    if file.endswith("jpg"):args+=["-loop","1","-framerate","25","-t",str(seconds)]
+    if file.endswith(("jpg","png")):args+=["-loop","1","-framerate","25","-t",str(seconds)]
     args+=["-i",media/file]
     width=1280 if not line or file=="fitting-room.gif" else 900
     height=720 if not line else 600

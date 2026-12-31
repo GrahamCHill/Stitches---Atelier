@@ -1,4 +1,12 @@
-# Release checks for 4.3.0
+# Release checks for 4.4.0
+
+## Builds on push
+
+The [package workflow](../.github/workflows/build.yml) builds every branch and tag push. The Windows job creates separate Blender, Godot and Native artifacts. The release job publishes Blender and Godot ZIPs from a successful main build when the manifest version has no matching release. Existing releases are left intact. The [platform workflow](../.github/workflows/platforms.yml) checks Blender separately on Linux and macOS.
+
+## Check panels and accessories
+
+Run `blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_wraps.py` to check scarf loops, bows, ribbons, movable pins and independent sleeve sizing.
 
 ## Blender Extensions submission draft
 
@@ -20,7 +28,7 @@ Use a clean install and an avatar you have permission to share. Record OS, Blend
 |---|---|
 | Fit and print | [The sample SVG](../tutorials/sprig.svg) stays on the cloth during movement. |
 | Rig a jacket | Fasten the middle button first. The sewn panel goes underneath, the opposite edge covers it and the button head remains visible. Check the reverse transition. |
-| Tie a jacket and scarf | Inspect both loops in wireframe from the front and side. Play from rest. Look for crossing folds, stretched sleeves and contact with the avatar. |
+| Drape a scarf | Move a pin on one end, key it and play from rest. Clear the pin and check that the neck stays supported. |
 | Freeze and restore | Freeze the bodice with the lower half free. Check the reported count, animate the rig, save and reopen. Restore the original simulation and compare. |
 | Exchange | Export an asset with and without runtime data. Import into the destination editor and check dimensions, materials and rig weights. |
 

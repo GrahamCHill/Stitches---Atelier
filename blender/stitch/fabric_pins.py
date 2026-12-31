@@ -7,14 +7,13 @@ from .tools import activate
 TAG='atelier_pin_owner'
 
 
-def handle(ctx,obj,name,position,parent=None):
-    ctrl=bpy.data.objects.new(name,None)
+def handle(ctx,obj,position):
+    ctrl=bpy.data.objects.new("Fabric pin",None)
     ctx.collection.objects.link(ctrl)
-    ctrl.parent=parent or obj
-    ctrl.location=position-(parent.location if parent else Vector())
-    ctrl.empty_display_type='CIRCLE' if not parent else 'SPHERE'
-    ctrl.empty_display_size=.069 if not parent else .012
-    if not parent:ctrl.rotation_euler.x=1.57079632679
+    ctrl.parent=obj
+    ctrl.location=position
+    ctrl.empty_display_type='SPHERE'
+    ctrl.empty_display_size=.014
     ctrl.show_in_front=True
     ctrl.show_name=True
     ctrl[TAG]=obj
@@ -37,34 +36,13 @@ def hook(ctx,obj,ctrl,weights):
     ctrl['rest_rotation']=list(ctrl.rotation_euler)
 
 
-def controls(ctx,obj,loops):
-    """Two disjoint weighted regions share a centre control."""
-    centres=[]
-    for weights in loops:
-        peak=[obj.data.vertices[i].co for i,w in weights.items() if w>.98]
-        centres.append(sum(peak,Vector())/len(peak))
-    centre=(centres[0]+centres[1])*.5
-    root=handle(ctx,obj,"Knot",centre)
-    root['rest_location']=list(root.location)
-    root['rest_rotation']=list(root.rotation_euler)
-    for side,weights,pos in zip(('Left loop','Right loop'),loops,centres):
-        pos=centre+Vector((.041 if side=="Left loop" else -.041,0,.013 if side=="Left loop" else -.013))
-        ctrl=handle(ctx,obj,side,pos,root)
-        ctrl.location=root.matrix_local.inverted()@pos
-        ctx.view_layer.update()
-        hook(ctx,obj,ctrl,weights)
-    obj['atelier_knot']=root
-
-
 def add_pin(ctx,obj,ids,rings):
     cloth=next((m for m in obj.modifiers if m.type=='CLOTH'),None)
     if cloth and cloth.point_cache.is_baked:raise ValueError("Free the cloth bake first")
     if 'atelier_free_region' in obj:raise ValueError("Restore full simulation before changing pins")
     if not ids:raise ValueError("Select vertices on one layer")
     pos=sum((obj.data.vertices[i].co for i in ids),Vector())/len(ids)
-    ctrl=handle(ctx,obj,"Fabric pin",pos)
-    ctrl.empty_display_size=.014
-    ctrl.empty_display_type='SPHERE'
+    ctrl=handle(ctx,obj,pos)
     weights=dict.fromkeys(ids,1.)
     # Grow by mesh neighbours, never across adjacent layers in space.
     for j in range(rings):
@@ -175,7 +153,6 @@ def draw(ui,ctx):
         row=ui.row(align=True)
         row.operator("stitch.pin_action",text="Key pin").action='KEY'
         row.operator("stitch.pin_action",text="Reset pin").action='RESET'
-    if obj.get('atelier_knot'):select(obj['atelier_knot'])
     manual=False
     for m in obj.modifiers:
         if m.type=='HOOK' and m.object and m.object.get(TAG)==obj:

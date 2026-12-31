@@ -1,5 +1,9 @@
 name: Blender extension on Linux and macOS
-on: [push, pull_request, workflow_dispatch]
+# Build every pushed branch or tag, including documentation-only changes.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

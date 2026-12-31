@@ -315,12 +315,19 @@ class STITCH_OT_fit(bpy.types.Operator):
     bl_label='Auto fit to avatar'
     bl_options={'REGISTER','UNDO'}
 
+    draft_only:bpy.props.BoolProperty(options={'SKIP_SAVE','HIDDEN'})
+    use_draft:bpy.props.BoolProperty(options={'SKIP_SAVE','HIDDEN'})
+
     def execute(self,ctx):
         from . import draft,sew
         s=ctx.scene.stitch
         body=s.body or ctx.object
         if not body or body.type!='MESH' or ctx.mode!='OBJECT':
             self.report({'ERROR'},'Choose the full body in Object Mode')
+            return {'CANCELLED'}
+        src=ctx.object if self.use_draft else None
+        if self.use_draft and (not src or 'pattern_count' not in src or src==body):
+            self.report({'ERROR'},'Choose an avatar and select a flat preset draft')
             return {'CANCELLED'}
         created=[]
         saved=ctx.scene.cursor.location.copy()
@@ -334,15 +341,47 @@ class STITCH_OT_fit(bpy.types.Operator):
                 r,a,b=interp(avatar.sections,z)
                 t=(a+b)/2
                 setattr(s,key,100*pi*(3*(r+t)-sqrt((3*r+t)*(r+3*t))))
-            draft(ctx,s)
-            created.append(ctx.object)
-            sew(ctx,ctx.object)
+            if src is None:
+                draft(ctx,s)
+                if self.draft_only:
+                    ctx.view_layer.update()
+                    ctx.object.location.x-=ctx.object.dimensions.x*.5+avatar.h*.5
+                    return {'FINISHED'}
+                src=ctx.object
+                created.append(src)
+            else:
+                s.style=src['cut']
+            sew(ctx,src)
             obj=ctx.object
             created.append(obj)
+            obj.location=avatar.origin
+            if self.use_draft:
+                # Fit the base once, then carry edits into the fitted frame.
+                rest=sew(ctx,src,reference=True)
+                edits=[v.co-p for v,p in zip(obj.data.vertices,rest)]
+                for v,p in zip(obj.data.vertices,rest):v.co=p
             tailor(obj,avatar,s)
             if s.soft_cut:
                 from . import drape_finish
                 drape_finish.shape(obj,s)
+            if self.use_draft:
+                mesh=obj.data
+                for v,l,d,original in zip(mesh.vertices,mesh.attributes['stitch_layout'].data,
+                                          edits,mesh.attributes['stitch_original'].data):
+                    u,t,part=l.vector
+                    if part in (3,4):
+                        side=1 if part==4 else -1
+                        path=avatar.arms[side]
+                        dist=obj['sleeve_length']*u
+                        axis=Vector(interp(path,dist+.04)[:3])-Vector(interp(path,dist-.04)[:3])
+                        axis.x*=side
+                        if axis.length:
+                            d=Vector((side*cos(src['angle']),0,-sin(src['angle']))).rotation_difference(axis.normalized()) @ d
+                    elif part==5 and s.soft_cut and s.hood_down:
+                        d=Vector((d.x,-d.y,-d.z))
+                    v.co+=d
+                    original.vector=v.co
+                mesh.update()
             ctx.view_layer.update()
             if body.find_armature():
                 tools.rig(ctx,obj,body)
@@ -382,7 +421,10 @@ class STITCH_OT_fit(bpy.types.Operator):
             ctx.view_layer.update()
         except (ValueError,RuntimeError) as exc:
             for o in reversed(created):bpy.data.objects.remove(o,do_unlink=True)
-            tools.activate(ctx,body)
+            if self.use_draft:
+                src.hide_set(False)
+                src.hide_render=False
+            tools.activate(ctx,src if self.use_draft else body)
             self.report({'ERROR'},str(exc))
             return {'CANCELLED'}
         finally:
