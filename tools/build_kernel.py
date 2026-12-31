@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Build the shared fitting-room library using a local Godot 4.5 header."""
 from pathlib import Path
 import os

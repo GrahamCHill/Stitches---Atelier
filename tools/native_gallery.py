@@ -1,7 +1,7 @@
 """Render the Godot probe meshes in native raylib or SDL + desktop OpenGL.
 Run from repo root. Requires numpy, Pillow, raylib, PyOpenGL and the SDL DLLs.
 """
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 import io, sys, zlib, ctypes as ct
 from pathlib import Path
 import numpy as np

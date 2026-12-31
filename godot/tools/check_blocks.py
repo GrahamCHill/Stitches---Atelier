@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Audit the Godot runtime output against the original animated triangles."""
 import sys, zlib, io
 from pathlib import Path

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Build indexed, cloth-bound tailoring meshes from each fitted rest garment."""
 import numpy as np
 from scipy.spatial import cKDTree

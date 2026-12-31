@@ -1,0 +1,46 @@
+name: Blender extension on Linux and macOS
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            archive: blender-5.1.2-linux-x64.tar.xz
+          - os: macos-15
+            archive: blender-5.1.2-macos-arm64.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: blender
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Blender 5.1.2
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://download.blender.org/release/Blender5.1
+          curl -fsSL --retry 3 -O "$base/$ARCHIVE"
+          curl -fsSL --retry 3 -O "$base/blender-5.1.2.sha256"
+          grep -F "$ARCHIVE" blender-5.1.2.sha256 | shasum -a 256 -c -
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            tar -xf "$ARCHIVE"
+            app="$RUNNER_TEMP/blender-5.1.2-linux-x64/blender"
+          else
+            hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/AtelierBlender" "$ARCHIVE"
+            app="$RUNNER_TEMP/AtelierBlender/Blender.app/Contents/MacOS/Blender"
+          fi
+          "$app" --version
+          echo "BLENDER=$app" >> "$GITHUB_ENV"
+      - name: Build the ZIP and run the packaged extension tests
+        run: python -u build.py blender

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Blender BVH check on the full runtime belt, including keepers and buckle."""
 import sys
 from pathlib import Path

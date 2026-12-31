@@ -89,6 +89,9 @@ def setup(ctx,obj,zipper):
             name=f'Button {i:02d}'
             control(obj,name,100 if ob.get('fastened') else 0)
             ob['stitch_channel']=name
+            if ob.get('stitch_overlap_width') or ob.get('stitch_placket_inset'):
+                from .button_cap import seat
+                seat(ob,obj)
             controls.append((p,name,0,100))
         c.springs(ctx,obj,c.BUTTON,[])
     pins=obj.vertex_groups.new(name=GROUP)
@@ -114,14 +117,21 @@ def setup(ctx,obj,zipper):
     # makes a scalloped opening and tilts the rigid button as its triangle folds.
     blend={pair:[(pair,1.)] for pair,_,_,_ in controls}
     inset={}
+    lap={}
     if not zipper:
         indices={pair:i for i,pair in enumerate(rows)}
         for pair,ob in matched:
             inset[pair]=ob.get('stitch_placket_inset',0.)
+            lap[pair]=(ob.get('stitch_overlap_side',1),
+                       ob.get('stitch_overlap_width',2*abs(inset[pair])))
         ordered=sorted(indices[p] for p in blend)
         for i,step in ((ordered[0],-1),(ordered[-1],1)):
-            if 0<=i+step<len(rows):
-                blend[rows[i]].append((rows[i+step],1.))
+            # Back the last button to the hem when it is within two
+            # segments. An unsupported corner can roll through the facing.
+            end=0 if step<0 else len(rows)-1
+            for j in range(i+step,end+step,step):
+                if abs(j-i)>1 and abs(end-i)>2:break
+                blend[rows[i]].append((rows[j],1.))
         for lo,hi in zip(ordered,ordered[1:]):
             for i in range(lo+1,hi):
                 t=(i-lo)/(hi-lo)
@@ -132,16 +142,29 @@ def setup(ctx,obj,zipper):
         for (a,b),weight in blend[pair]:
             pins.add([a,b],1.,'REPLACE')
             mid=(basis.data[a].co+basis.data[b].co)*.5
-            # Offset the meeting line, not the button, so the shank remains
-            # sewn to its own panel even while the opening is moving.
+            # Keep the hardware on its original panel. Carry the opposite
+            # edge beyond the shank and separate the layers in depth.
             mid.x-=inset.get(pair,0.)
-            for i in (a,b):
-                delta=(mid-basis.data[i].co)*weight
+            for side,i in enumerate((a,b)):
+                target=mid.copy()
+                if not zipper:
+                    sewn,width=lap[pair]
+                    if width:
+                        if side==sewn:
+                            target.y+=.001
+                        else:
+                            target.x+=width if sewn else -width
+                            target.y-=.011
+                delta=(target-basis.data[i].co)*weight
                 key.data[i].co+=delta
                 if i in supports:
                     j=supports[i]
                     pins.add([j],.85 if zipper else 1.,'REPLACE')
                     key.data[j].co+=delta*(.8 if zipper else 1.)
+                    if not zipper and width:
+                        # Flatten the facing across the first strip so a
+                        # sloping edge cannot turn back through the shank.
+                        key.data[j].co.y+=(basis.data[i].co.y-basis.data[j].co.y)*weight
         driven(key,obj,name,start,end)
     if rigid:
         weights=[(v.index,g.weight) for v in obj.data.vertices for g in v.groups if g.group==pins.index]

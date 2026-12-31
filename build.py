@@ -67,6 +67,11 @@ with tempfile.TemporaryDirectory() as tmp:
         seating = shutil.copy(repo / "blender/tests/test_button_seating.py", tests)
         run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", seating,
             marker="Button seating and edge registration passed")
+        for name, marker in [("test_regions.py", "Partial cloth passed"),
+                             ("test_wraps.py", "Scarf and waist tie passed")]:
+            script = shutil.copy(repo / "blender/tests" / name, tests)
+            run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", script,
+                marker=marker)
         examples = work / "blender/examples"
         examples.mkdir()
         shutil.copytree(repo / "blender/assets", work / "blender/assets")
@@ -82,10 +87,11 @@ with tempfile.TemporaryDirectory() as tmp:
             for f in sorted((repo / "godot/live").iterdir()):
                 if f.suffix in {".gd", ".gdshader", ".dat", ".tscn", ".godot", ".md"} and f.is_file():
                     z.write(f, f.name)
-            z.write(repo / "LICENSE", "LICENSE")
+            z.write(repo / "LICENSE-MIT", "LICENSE")
             z.write(repo / "godot/live/atelier.gdextension", "atelier.gdextension")
             include_kernel(z, "")
         with zipfile.ZipFile(demo) as z:
+            assert z.read("LICENSE") == (repo / "LICENSE-MIT").read_bytes()
             z.extractall(work / "demo")
         base = [godot, "--headless", "--path", work / "demo"]
         run(*base, "res://blocks.tscn", "--", "--blocks-test", work / "samples", marker="Checked DRESS", timeout=600)
@@ -132,7 +138,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if target in ("all", "native"):
         native = work / f"Stitches-Atelier-Native-{version}.zip"
         with zipfile.ZipFile(native, "w", zipfile.ZIP_DEFLATED) as z:
-            z.write(repo / "LICENSE", "LICENSE")
+            z.write(repo / "LICENSE-MIT", "LICENSE")
             include_kernel(z, "godot/live/")
             z.write(repo / "tools/LIVE.md", "README.md")
             for folder in (repo / "runtime", repo / "runtime/examples"):
@@ -150,6 +156,8 @@ with tempfile.TemporaryDirectory() as tmp:
                          "JACKET_block", "CARGO_block", "DRESS_block"):
                 src = repo / "godot/live" / (name + ".dat")
                 z.write(src, src.relative_to(repo))
+        with zipfile.ZipFile(native) as package:
+            assert package.read("LICENSE") == (repo / "LICENSE-MIT").read_bytes()
         shutil.copy2(native, out)
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:

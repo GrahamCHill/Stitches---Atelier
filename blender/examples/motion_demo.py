@@ -10,6 +10,7 @@ stitch.register()
 ctx=bpy.context
 ctx.preferences.filepaths.save_version=0
 sc=ctx.scene
+button_demo="--buttons" in sys.argv
 sc.frame_end=85
 sc.render.fps=15
 sc.render.engine='CYCLES'
@@ -94,6 +95,13 @@ for i in range(2):
     a.levels=a.thickness=0
     a.relax=1
     a.base=(.026,.195,.178) if not i else (.435,.142,.072)
+    if button_demo:
+        a.pattern='PLAIN'
+        a.base=(.025,.089,.115)
+        a.thread=(.49,.33,.19)
+        a.grain=650
+        a.texture=.55
+        a.binding=38
     atelier.style(o,a)
     ctx.view_layer.update()
     if i:
@@ -103,6 +111,9 @@ for i in range(2):
         f.count=6
         f.spacing=98
         f.start=14
+        if button_demo:
+            f.enamel=(.78,.55,.29)
+            f.yarn=(.057,.027,.012)
         f.diameter=21
         f.inset=11
         bpy.ops.stitch.trim()
@@ -118,6 +129,21 @@ cam=sc.camera=ctx.object
 cam.rotation_euler=(math.pi/2,0,0)
 cam.data.type='ORTHO'
 cam.data.ortho_scale=2.12
+if button_demo:
+    cam.location=(.53,-6,.068)
+    # Raking key and soft fill reveal the thread and enamel rim.
+    key,fill,rim=[ob for ob in sc.objects if ob.type=='LIGHT']
+    key.location=(-.46,-.77,.86)
+    key.rotation_euler=(Vector((.53,-.15,.08))-key.location).to_track_quat('-Z','Y').to_euler()
+    key.data.energy=38
+    key.data.size=.48
+    fill.data.energy=16
+    sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.16,.19,1)
+    cam.data.ortho_scale=.69
+    sc.render.resolution_x=1024
+    sc.render.resolution_y=1280
+    sc.cycles.samples=10
+    os.makedirs("frames/button-detail",exist_ok=True)
 for area in ctx.screen.areas:
     if area.type=='VIEW_3D':
         area.spaces.active.region_3d.view_perspective='CAMERA'
@@ -127,7 +153,7 @@ stitch.tools.activate(ctx,items[0])
 sc.frame_set(1)
 sc.render.filepath='//frames/look'
 os.makedirs('frames/atelier',exist_ok=True)
-if not os.environ.get('PREVIEW_ONLY') and '--check' not in sys.argv:
+if not button_demo and not os.environ.get('PREVIEW_ONLY') and '--check' not in sys.argv:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('Motion.blend'))
 for f in range(1,86):
     sc.frame_set(f)
@@ -137,21 +163,49 @@ for f in range(1,86):
             rows=c.pairs(o) if o==items[0] else [b['stitch_pair'] for b in c.row_items(o)]
             print(f,o.name,round(o[o['stitch_channels'][0]],1),[round(1000*(v[p].co-v[q].co).length) for p,q in rows],flush=True)
             gaps=[(v[p].co-v[q].co).length for p,q in rows]
-            if f==44: assert max(gaps)<.001
+            if o.get('stitch_motion')=='BUTTON':
+                gaps=[v[b].co.x-v[a].co.x for a,b in rows]
+                if f==44:
+                    assert max(gaps)<-.020,gaps
+                    assert all(v[b].co.y-v[a].co.y>.003 for a,b in rows)
+            elif f==44: assert max(gaps)<.001
             if f in (8,81): assert min(gaps)>.06
             if f==26: assert min(gaps)<.001 and max(gaps)>.06
     jacket=items[1]
     fabric=BVHTree.FromObject(jacket,ctx.evaluated_depsgraph_get())
+    # Check non-adjacent front faces separately from the hardware.
+    ev=jacket.evaluated_get(ctx.evaluated_depsgraph_get()).data
+    sides=[set(pair[i] for pair in c.pairs(jacket)) for i in range(2)]
+    strips=[BVHTree.FromPolygons([v.co for v in ev.vertices],
+             [tuple(face.vertices) for face in ev.polygons if ids.intersection(face.vertices)]) for ids in sides]
+    assert not strips[0].overlap(strips[1]), (f,'crossed plackets')
     buttons=c.row_items(jacket)
     assert len(buttons)==6
     for button in buttons:
         local=jacket.matrix_world.inverted()@button.matrix_world
-        hardware=BVHTree.FromPolygons([local@v.co for v in button.data.vertices],
-                                      [tuple(face.vertices) for face in button.data.polygons])
-        assert not fabric.overlap(hardware),(f,button.name,'embedded')
-        assert fabric.find_nearest(local.translation)[3]<.002,(f,button.name,'floating')
+        mesh=button.evaluated_get(ctx.evaluated_depsgraph_get()).data
+        points=[local@v.co for v in mesh.vertices]
+        # Exclude only the thread post, which intentionally passes through
+        # the buttonhole. Test the head, rim and face thread against all cloth.
+        cap=[tuple(face.vertices) for face in mesh.polygons if
+             all(button.data.vertices[i].co.y<.0004 for i in face.vertices)]
+        hardware=BVHTree.FromPolygons(points,cap)
+        assert cap and not fabric.overlap(hardware),(f,button.name,'embedded head')
+        assert strips[1].find_nearest(local.translation)[3]<.002,(f,button.name,'loose root')
+        if jacket[button['stitch_channel']]==100:
+            direction=local.to_3x3()@Vector((0,-1,0))
+            hit=strips[0].ray_cast(local.translation+direction*.045,-direction,.045)
+            assert hit[0] and hit[3]<.044,(f,button.name,'missing outer panel')
+            back=min((points[i]-local.translation).dot(direction) for face in cap for i in face)
+            assert back>.045-hit[3],(f,button.name,'below facing')
         if f==44:assert abs(local.translation.x)<.002,(f,button.name,'off centre')
     if os.environ.get('CHECK_ONLY') or '--check' in sys.argv:continue
     sc.render.filepath=os.path.abspath('frames/atelier/look%03d.png'%f)
+    if button_demo:
+        if '--proof' in sys.argv and f not in (8,26,44): continue
+        sc.render.filepath=os.path.abspath('frames/button-detail/look%03d.png'%f)
+        # Pass actual keyed states to the README animation encoder.
+        with open(f'frames/button-detail/state{f:03d}.txt','w') as state:
+            state.write(' '.join(str(jacket[k]) for k in jacket['stitch_channels']))
     bpy.ops.render.render(write_still=True)
 print("Checked 85 closure frames",flush=True)

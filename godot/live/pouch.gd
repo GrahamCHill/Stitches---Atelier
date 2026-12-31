@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 extends RefCounted
 
 # Per-pouch critically damped floor spring. Lengths in metres, load in kg.

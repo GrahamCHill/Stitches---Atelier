@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Exercise the actual native integrator without a skeleton or a renderer."""
 import numpy as np
 from live_cloth import lib

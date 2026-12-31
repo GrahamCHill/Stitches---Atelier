@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 #include "stitch.hpp"
 #ifdef _WIN32
 #define API extern "C" __declspec(dllexport)

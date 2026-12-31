@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 // Godot 4.5 standard precision, one packed byte buffer per call.
 #include "gdextension_interface.h"
 static GDExtensionInterfaceGetProcAddress lookup;

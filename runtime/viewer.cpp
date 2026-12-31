@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 // Compile with ST_SDL=2 or 3 to use a software renderer. Otherwise use raylib.
 #include "stitch.hpp"
 #include <cstdio>

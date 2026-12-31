@@ -9,4 +9,6 @@ Use the avatar from [lesson 2](02-stamp.md) at frame 1 in its rest pose.
 
 A control key records the fastening state. Replay the solver from rest to see the fabric respond. Inspect the lower placket from both sides while turning.
 
+For the Blender button rig, inspect the [button close-up](../docs/media/buttons.gif). The sewn edge sits underneath the opposite facing. The shank passes through the outer layer and the head sits above it. The rig does not cut a physical buttonhole.
+
 [Next · Patterns](04-patterns.md)

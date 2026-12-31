@@ -470,8 +470,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-from . import wardrobe, footwear, board, studio, stamps
-classes = (stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+from . import wraps, regions, wardrobe, footwear, board, studio, stamps
+classes = (stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + wraps.classes + regions.classes + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_PT_sidebar)
 

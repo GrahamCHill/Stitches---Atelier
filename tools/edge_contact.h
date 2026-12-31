@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 // Moving segments. A relative-speed bound makes the interval tests independent
 // of common translation, including fast root motion in a game.
 struct Edge { int a,b; };

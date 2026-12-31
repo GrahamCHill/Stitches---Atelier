@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 extends RefCounted
 
 const NAMES = ["pelvis","spine-2","neck","l-upper-leg","l-knee","l-ankle","l-shoulder","l-elbow",

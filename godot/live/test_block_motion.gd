@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 extends RefCounted
 
 # Independent Skeleton3D input for the binding test. Dip, turn, jump and land.

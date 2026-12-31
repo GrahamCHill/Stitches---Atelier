@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 extends RefCounted
 
 # Measure both side seams independently. Bind height bands once in the

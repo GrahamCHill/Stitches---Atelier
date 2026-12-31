@@ -121,3 +121,7 @@ Launch `godot --path godot/live res://blocks.tscn -- --cut DRESS --physics-hz 12
 
 
 Run `godot --path godot/live res://blocks.tscn -- --bench --cut DRESS --timings /absolute/path/run.txt` using a writable output directory. Add `--stress` for the turn, squat and jump. With no presentation limit flag, each measured frame has a new physics result. Add `--render-fps 0`, `--render-fps 60` or `--render-fps 120` to redraw at an independent rate, using 0 for uncapped. The output then records pose number and interval in milliseconds. This mode holds the most recent solved mesh between 20 Hz updates. The Windows x64 GDExtension uses the system OpenCL GPU for the edge broad phase if available and falls back to CPU on failure. Set `ATELIER_CPU_ONLY=1` to test the CPU path.
+
+## License
+
+The game engine integrations are MIT-licensed. Retain the MIT notice from the package. You choose the license for your original generated assets. Third-party content retains its own terms.

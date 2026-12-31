@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 extends RefCounted
 
 # Vertex/triangle contacts in metres. Grid contains the cloth queries, so

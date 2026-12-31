@@ -426,6 +426,10 @@ class STITCH_OT_trim(bpy.types.Operator):
             if functional:
                 ob['stitch_pair']=list(links[i])
                 ob['fastened']=True
+                if side is not None:
+                    anchor=src.data.vertices[links[i][side]].co
+                    ob['stitch_overlap_side']=side
+                    ob['stitch_overlap_width']=max(2*abs(pos.x-anchor.x),abs(pos.x-anchor.x)+s.diameter*.0005+.002)
                 if s.edge=='AUTO':
                     right=src.data.vertices[links[i][1]].co
                     ob['stitch_placket_inset']=pos.x-right.x

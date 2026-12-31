@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 // Optional OpenCL broad phase. Only reject pairs with a separating plane
 // throughout the linear substep. All unresolved pairs use edge_hit on CPU.
 #ifdef _WIN32

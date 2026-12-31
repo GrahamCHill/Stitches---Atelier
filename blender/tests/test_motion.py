@@ -14,7 +14,12 @@ for f in range(1,86):
             vs=o.evaluated_get(ctx.evaluated_depsgraph_get()).data.vertices
             rows=stitch.closures.pairs(o) if o.get('stitch_motion')=='ZIP' else [b['stitch_pair'] for b in stitch.closures.row_items(o)]
             gaps=[(vs[a].co-vs[b].co).length for a,b in rows]
-            if f==44: assert max(gaps)<.001
+            if o.get('stitch_motion')=='BUTTON':
+                gaps=[vs[b].co.x-vs[a].co.x for a,b in rows]
+                if f==44:
+                    assert max(gaps)<-.020,gaps
+                    assert all(vs[b].co.y-vs[a].co.y>.003 for a,b in rows)
+            elif f==44: assert max(gaps)<.001
             if f in (8,81): assert min(gaps)>.06
             if f==26: assert min(gaps)<.001 and max(gaps)>.06
 print("Reopened playback passed",flush=True)

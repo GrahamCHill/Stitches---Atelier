@@ -50,4 +50,8 @@ Enable ProceduralMeshComponent and add that module to your Build.cs dependencies
 
 STC1 is a whitespace-delimited rest mesh. The header contains the vertex, triangle, edge and closure counts. Sections contain xyz and pin weight, triangle indices, edge endpoints and rest length, then closure pairs with channel -1 for a sequential zip or a zero-based button number. Positions use metres in garment space with Blender (X,Y,Z) mapped to (X,Z,-Y). The .skin.json companion contains Blender's garment transform, bone names and weights, corner UVs and control names. The readers use the STC mesh directly. Your game must supply skinned poses, collision primitives and any additional render mesh mapping. Baked GLB and FBX remain available for visual playback without the runtime.
 
-Checked on Windows x64 using Godot 4.4.1 headless, raylib 5.5 CPU mesh bounds, SDL 2.32.8 and SDL 3.2.10 software surfaces. Interactive windows, production characters and other platforms were not tested. All adapter source is distributed under GPL-3.0-or-later. Engine SDKs are not included.
+Checked on Windows x64 using Godot 4.4.1 headless, raylib 5.5 CPU mesh bounds, SDL 2.32.8 and SDL 3.2.10 software surfaces. Interactive windows, production characters and other platforms were not tested. All adapter source is distributed under MIT. Engine SDKs are not included.
+
+## License
+
+The game engine integrations are MIT-licensed. Retain the MIT notice from the package. You choose the license for your original generated assets. Third-party content retains its own terms.

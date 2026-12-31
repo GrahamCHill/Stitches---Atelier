@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Discrete point/triangle contacts. Coordinates are in metres."""
 import numpy as np
 import kernel

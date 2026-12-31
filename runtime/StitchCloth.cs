@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 using UnityEngine;
 using System;
 using System.Runtime.InteropServices;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 // World-space PBD. The only prescribed positions after initialization are
 // the fitted bodice and waistband. No joint or pose data enters the solver.
 #include <unordered_map>

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Pack one fitted rest mesh per block and the corresponding avatar joints."""
 import sys
 import zlib

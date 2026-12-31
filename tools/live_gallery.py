@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Live raylib and SDL clients. The only inputs are rest data and the clock."""
 import argparse
 import ctypes as ct

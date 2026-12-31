@@ -47,3 +47,7 @@ The Windows x64 archive contains atelier.dll. Rebuild with `python tools/build_k
 ## Stress motion
 
 Use `--stress` for 32 poses that combine an 83° turn in each direction, a 96° knee bend, a jump and raised arms. For example, use `python tools/live_gallery.py raylib --stress --capture frames/raylibStress`. Pass the output folder followed by `--challenge` to both `godot/tools/check_blocks.py` and `godot/tools/check_trim.py` in Blender. The first script checks the moving cloth and cargo loads. The second checks attached trim against the body and the full belt against the dress.
+
+## License
+
+The game engine integrations are MIT-licensed. Retain the MIT notice from the package. You choose the license for your original generated assets. Third-party content retains its own terms.

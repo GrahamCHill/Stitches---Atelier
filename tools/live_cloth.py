@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Standalone fixed-step solver for the raylib and SDL clients. Y up, metres."""
 import numpy as np
 from kernel import lib

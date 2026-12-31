@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 struct Influence {int index,bone;float weight;};
 API void skin_points(const V*x,const Influence*map,int count,const float*pose,V*out){
     for(int i=0;i<count;i++){

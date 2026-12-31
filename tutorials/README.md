@@ -10,3 +10,4 @@ Install the [Blender extension](../README.md#downloads), open the 3D Viewport an
 | Intermediate | [04 · Cut and sew](04-patterns.md) | A two-piece top drawn from scratch |
 | Advanced | [05 · Fit moving shoulders](05-motion.md) | A motion test with local pin and clearance adjustments |
 | Advanced | [06 · Package and test](06-runtime.md) | A game export and a measured dress benchmark |
+| Advanced | [07 · Tied garments and frozen regions](07-wraps-and-regions.md) | An animated knot and a smaller simulation mesh |

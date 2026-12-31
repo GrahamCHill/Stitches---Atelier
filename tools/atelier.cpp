@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 // Swept vertex-face contact for linearly moving triangles. World units are metres.
 #include <algorithm>
 #include <cmath>

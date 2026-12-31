@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Audit attached trim against the animated body, and the closed belt against the dress."""
 import sys
 import io
