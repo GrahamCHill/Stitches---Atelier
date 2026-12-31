@@ -201,18 +201,24 @@ The thin lines between open panels represent fastening links. If the row extends
 
 1. Select an upright A- or T-pose body facing negative Y. Set **Avatar** in **Preset blocks**, pick **Hoodie**, set your sleeve length and ease, and choose **Draft for avatar**. The measured pieces appear beside the character.
 2. In front view, press **Tab** and select **Left hood** in the sidebar. The curved outer edge frames the face. The inner edges join at the crown. To lengthen the hood, move the upper rows along Z with proportional editing limited to connected vertices. Repeat on **Right hood**. The two edges share sewn vertices, so their offsets are averaged.
-3. Return to Object Mode. With the flat mesh selected, choose **Sew and fit selected draft**. **Auto fit to avatar** starts a fresh block. Keep the flat source in the Outliner so you can unhide it and try another cut.
-4. Play from frame 1. Inspect the neckline, shoulders and cuffs on your own character. Pause before **Make game copy**. The [Blender recording](media/hoodie-panels.gif) uses scripted input, a raised crown on both halves and a time-compressed cloth preview.
+3. Subdivide the cuffs and shorten both sleeves. Return to Object Mode with the flat mesh selected and choose **Sew and simulate**. Play from frame 1. **Edit flat pieces** reopens the pattern and hides the previous result. Sewing another revision creates a fresh object.
+4. Check the shoulders, cuffs and neckline in motion, then pause before **Make game copy**. The [live editing recording](media/hoodie-live-cut.gif) uses scripted input and time-compressed playback. The [earlier hood study](media/hoodie-panels.gif) shows the previous fitting interface.
 
 All 13 preset blocks have named, disconnected pieces. T-shirts and sleeved dresses add two sleeves. An open jacket has two front panels, a back and two sleeves. Cargo trousers use two pelvic panels and a wraparound piece for each leg. Skirts and sleeveless blocks have a front and back. Optional pockets, closures and trim are separate additions.
 
-Preset editing uses fixed grids in X and Z. Keep the original row order and vertex count. The attachment rows follow the parent armhole, neckline or hip seam. Clearance modifiers can limit inward edits. Use **Freeform patterns** for different topology or seam layouts.
+The initial grid sets the starting density. In new drafts you can add and remove vertices, cut holes, subdivide and extend fabric in the XZ plane. Geometry Nodes updates the preview directly from the flat mesh. Keep its named attributes. **Pair edges** connects two boundary chains when you sew. **Unpick** releases the selected seam. See [editing on an avatar](../tutorials/08-live-cut.md) and [custom panels and seams](../tutorials/09-seams.md).
+
+Changes to the flat mesh update the placement preview. Welding, pressure and cloth playback run on a separate sewn copy. Drafts saved with the older interface retain the original vertex order requirement. To use the live tools, start a new draft.
+
+### Room textiles
+
+Start in Object Mode. Use **Curtain** for a supported header, **Cushion** for a pressurized closed shell and **Throw** for a loose cloth. The 3D cursor places the preview. [Curtain setup](../tutorials/10-curtains.md) · [Cushions and throws](../tutorials/11-cushions.md)
 
 ### Draft a dress
 
 [![Blender viewport showing flat dress panels, simulated drape and the triangulated game mesh](media/blender-interface.gif)](media/blender-interface.gif)
 
-Choose **Sleeved dress** and click **Draft panels**. The front and back sit in the middle with a sleeve on each side. In front view, select a sleeve’s bottom row in Edit Mode and scale it along X about its median to change the cuff width. Move it along Z to change the length. Keep the vertex count and row order intact. Return to Object Mode and click **Sew and add cloth**. Play from frame 1 and pause when the fabric settles. **Make game copy** creates a triangulated mesh.
+Choose **Sleeved dress** and click **Draft panels**. The front and back sit in the middle with a sleeve on each side. In front view, select a sleeve’s bottom row in Edit Mode and scale it along X about its median to change the cuff width. Move it along Z to change the length. Subdivide the cuff for more control if needed. Return to Object Mode and click **Sew and simulate**. Play from frame 1 and pause when the fabric settles. **Make game copy** creates a triangulated mesh.
 
 For a custom design, start with [your own pattern](blender-guide.md#make-your-own). For a rigged character or an animated export, see [automatic fitting](blender-guide.md#automatic-fit) and [game export](blender-guide.md#game-export).
 

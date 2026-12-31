@@ -271,7 +271,8 @@ def sew(ctx, src, reference=False):
                         uv.append((.02+.96*(q.x-min_x)/scale, .02+.96*(q.z-min_z)/scale))
     from .patterns import shape
     shape(src, points, grid, rows, n)
-    extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain, panels)
+    strips={} if src.get('atelier_binding') else None
+    extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain, panels,strips)
     if reference:return points
     obj = create(ctx, "Stitches — Atelier | " + src["cut"], points, faces, src.location)
     obj["cut"] = src["cut"]
@@ -279,6 +280,8 @@ def sew(ctx, src, reference=False):
         if field in src:
             obj[field]=src[field]
     obj["stitched"] = True
+    if strips is not None:
+        live_cut.correspondence(src,grid,strips,n,rows)
     mesh = obj.data
     obj["shoulder_height"] = height
     for name,values in [('stitch_layout',layout),('stitch_grain',grain),('stitch_original',points)]:
@@ -352,6 +355,8 @@ class STITCH_OT_build(bpy.types.Operator):
         src = context.active_object
         if self.action == 'DRAFT':
             draft(context, context.scene.stitch)
+        elif self.action=='SEW' and src and src.get('atelier_preview'):
+            return bpy.ops.stitch.live_cut(action='SEW')
         elif self.action == 'SEW' and src and "draft" in src:
             try:
                 sew(context, src)
@@ -395,6 +400,11 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         if context.mode == 'EDIT_MESH':
             if 'pattern_count' in context.object:
                 ui.label(text='Edit panels in X and Z')
+                if context.object.get('atelier_preview'):
+                    row=ui.row(align=True)
+                    row.operator('stitch.cut_seam',text='Pair edges')
+                    row.operator('stitch.cut_seam',text='Unpick').release=True
+                    ui.operator('stitch.place_panel')
                 for group in context.object.vertex_groups:
                     ui.operator('stitch.pick_panel',text=group.name).piece=group.name
                 return
@@ -408,6 +418,9 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         if obj and 'pattern_count' in obj:
             box=ui.box()
             box.label(text=f"{len(obj.vertex_groups)} pieces • Tab to edit")
+            if obj.get('atelier_preview'):
+                box.operator('stitch.live_cut',text='Sew and simulate').action='SEW'
+                return
             box.prop(s,'body')
             if s.body:
                 box.operator('stitch.fit_avatar',text='Sew and fit selected draft').use_draft=True
@@ -418,6 +431,12 @@ class STITCH_PT_sidebar(bpy.types.Panel):
             ui.operator('stitch.check_surface')
             ui.operator('stitch.restore_source')
             return
+        if obj and obj.get('atelier_source'):
+            ui.operator('stitch.live_cut',text='Edit flat pieces').action='EDIT'
+        row=ui.row(align=True)
+        row.operator('stitch.interior',text='Curtain').kind='CURTAIN'
+        row.operator('stitch.interior',text='Cushion').kind='CUSHION'
+        row.operator('stitch.interior',text='Throw').kind='THROW'
         ui.operator('stitch.studio',icon='MOD_CLOTH').block='FREE'
         box=ui.box()
         box.label(text="Fit a live block")
@@ -460,7 +479,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
             if s.style=='HOODIE':ui.prop(s,'hood_down')
         ui.operator('stitch.fit_avatar',icon='MOD_CLOTH')
         if s.body:
-            ui.operator('stitch.fit_avatar',text='Draft for avatar').draft_only=True
+            ui.operator('stitch.live_cut',text='Draft for avatar').action='FIT'
         if obj and obj.get('stitch_fitted'):
             for k in ('fit_collar','fit_welts','fit_trim'):ui.prop(s,k)
             ui.operator('stitch.bound_details')
@@ -500,7 +519,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
             ui.prop(s,'pleats')
         ui.prop(s, "folds")
         ui.prop(s, "density")
-        ui.operator("stitch.build", text="1   Draft panels").action = 'DRAFT'
+        ui.operator("stitch.live_cut", text="1   Draft panels").action = 'FLAT'
         ui.label(text="Edit in front view • X and Z")
         row = ui.row()
         row.enabled = bool(obj and "draft" in obj)
@@ -514,8 +533,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-from . import wraps, regions, wardrobe, footwear, board, studio, stamps
-classes = (stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + wraps.classes + regions.classes + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+from . import interiors, live_cut, wraps, regions, wardrobe, footwear, board, studio, stamps
+classes = live_cut.classes + (interiors.STITCH_OT_interiors, stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, board.STITCH_OT_board,) + wraps.classes + regions.classes + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_OT_pick_panel, STITCH_PT_sidebar)
 

@@ -12,13 +12,13 @@
 2. In **Blender 5.1**, open **Preferences → Add-ons → Install from Disk** and select the ZIP.
 3. Press **N** in the 3D viewport and open **Stitches — Atelier**. Try [a shirt on a hanger](tutorials/01-hangers.md) in an empty scene or [fit a garment to a character](tutorials/02-stamp.md).
 
-### Fit a hoodie from six editable pieces
+### Shape a hoodie on a character
 
-In **Preset blocks**, choose **Hoodie**, set the avatar and select **Draft for avatar**. Edit either hood half, the sleeves, front or back in 2D. Choose **Sew and fit selected draft** to see your changes on the character.
+In **Preset blocks**, choose **Hoodie**, select the avatar and click **Draft for avatar**. Cut and reshape the flat panels while watching the 3D preview. Choose **Sew and simulate**, then play the timeline.
 
-[![Blender recording of both hood panels being edited, sewn and simulated on a character](docs/media/hoodie-panels.gif)](docs/media/hoodie-panels.gif)
+[![Blender recording of live hood and sleeve edits, sewing and simulation](docs/media/hoodie-live-cut.gif)](docs/media/hoodie-live-cut.gif)
 
-[Follow the steps](docs/guide.md#edit-a-measured-draft) · [Draw a custom pattern](tutorials/04-patterns.md)
+[Follow the recording](tutorials/08-live-cut.md) · [Pair custom seams](tutorials/09-seams.md) · [Draw from scratch](tutorials/04-patterns.md)
 
 <details>
 <summary>Watch the dress and jacket workflows</summary>
@@ -37,14 +37,17 @@ In **Preset blocks**, choose **Hoodie**, set the avatar and select **Draft for a
 
 [Drape a scarf](tutorials/07-wraps-and-regions.md#drape-a-scarf), [make a bow or ribbon](tutorials/07-wraps-and-regions.md#bows-and-ribbons) or [animate a patch of fabric with pins](tutorials/07-wraps-and-regions.md#place-your-own-pins).
 
-<details>
-<summary>Watch the jacket fasten one button at a time</summary>
+### Fasten a jacket one button at a time
 
 ![Jacket fastening from the hem upwards](docs/media/buttons.gif)
 
-</details>
-
 [Draw and sew patterns](tutorials/04-patterns.md) · [Animate closures](docs/guide.md#animated-closures) · [Freeze fitted areas](tutorials/07-wraps-and-regions.md#simulate-only-the-loose-fabric) · [Export a garment](tutorials/06-runtime.md)
+
+## Room textiles
+
+[Hang a pleated curtain](tutorials/10-curtains.md) or [inflate a cushion and drape a throw](tutorials/11-cushions.md). These projects use the same flat editing and live preview tools without an avatar.
+
+[![Curtain, two pressure cushions and a throw simulated in Blender](docs/media/room-textiles.jpg)](blender/examples/room_textiles.py)
 
 ## Optional game projects
 

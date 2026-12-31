@@ -69,6 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
             marker="Button seating and edge registration passed")
         for name, marker in [("test_regions.py", "Partial cloth passed"),
                              ("test_panels.py", "All preset pieces passed"),
+                             ("test_live_cut.py", "Live cuts passed"),
                              ("test_wraps.py", "Scarves, ribbons and pins passed")]:
             script = shutil.copy(repo / "blender/tests" / name, tests)
             run(blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P", script,

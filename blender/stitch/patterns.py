@@ -34,7 +34,7 @@ def sleeve_panels(points, faces, s, n, arm, length):
     return steps
 
 
-def extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain, panels=None):
+def extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain, panels=None, strips=None):
     """Grow sleeve, hood and leg surfaces directly from panel boundary loops."""
     cut = src.get("cut")
     if cut not in EXTRA:
@@ -45,6 +45,8 @@ def extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain, pane
     def strip(edge, steps, sample, slot, closed=True):
         width = len(edge) if closed else len(edge)-1
         prev = edge
+        if strips is not None:
+            strips[slot]=[edge]
         for j in range(1, steps+1):
             t = j/steps
             ring = []
@@ -96,6 +98,8 @@ def extend(src, points, faces, uv, grid, n, rows, arm, neck, layout, grain, pane
                 faces.append([prev[i], prev[k], ring[k], ring[i]])
                 for a, b in ((i,j-1),(i+1,j-1),(i+1,j),(i,j)):
                     uv.append((.01 + slot*.33 + .31*a/width, .51+.48*b/steps))
+            if strips is not None:
+                strips[slot].append(ring)
             prev = ring
 
     if cut in SLEEVES:

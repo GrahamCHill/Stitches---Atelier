@@ -1,6 +1,6 @@
 # Stitches — Atelier lessons
 
-Install the [Blender extension](../README.md#downloads), open the 3D Viewport and press **N**. Look for **Stitches — Atelier**. Save each exercise in its own .blend file. Lessons 1 and 4 can start without a character.
+Install the [Blender extension](../README.md#start-in-blender), open the 3D Viewport and press **N**. Look for **Stitches — Atelier**. Save each exercise in its own .blend file. Lessons 1, 4, 10 and 11 can start without a character.
 
 | Level | Exercise | What you will have at the end |
 |---|---|---|
@@ -11,3 +11,7 @@ Install the [Blender extension](../README.md#downloads), open the 3D Viewport an
 | Advanced | [05 · Fit moving shoulders](05-motion.md) | A motion test with local pin and clearance adjustments |
 | Advanced | [06 · Package and test](06-runtime.md) | A game export and a measured dress benchmark |
 | Advanced | [07 · Scarves, pins and frozen regions](07-wraps-and-regions.md) | A draped scarf with movable pins and a smaller simulation mesh |
+| Intermediate | [08 · Live hoodie edits](08-live-cut.md) | A deeper hood and shorter sleeves on an avatar |
+| Advanced | [09 · Custom seams](09-seams.md) | A jacket with a partially joined front |
+| Beginner | [10 · Curtains](10-curtains.md) | A pleated panel with pinned supports |
+| Intermediate | [11 · Cushions and throws](11-cushions.md) | A closed pressure shell and a loose seat covering |
