@@ -4,7 +4,7 @@ import numpy as np
 from live_cloth import lib
 
 
-def solve(prev, target, surface, current, gravity=-9.81, waist=1.):
+def solve(prev, target, surface, current, gravity=-9.81, waist=1., dt=.05):
     prev, target, surface, current = [np.array(p,'f') for p in (prev,target,surface,current)]
     vel=np.zeros_like(prev)
     tris=np.arange(len(prev),dtype='i')
@@ -13,7 +13,7 @@ def solve(prev, target, surface, current, gravity=-9.81, waist=1.):
     stats=np.zeros(3,'i')
     assert lib.drape_step(target.ctypes.data,prev.ctypes.data,prev.ctypes.data,
         vel.ctypes.data,len(prev),current.ctypes.data,surface.ctypes.data,3,
-        body.ctypes.data,3,tris.ctypes.data,len(tris),accel.ctypes.data,waist,.05,stats.ctypes.data)==0
+        body.ctypes.data,3,tris.ctypes.data,len(tris),accel.ctypes.data,waist,dt,stats.ctypes.data)==0
     return target,stats
 
 
@@ -31,6 +31,19 @@ def check():
     assert np.all(free[:,1]<-.009) and np.allclose(stationary,patch,atol=1e-6)
     supported,contacts=solve(patch,patch,plane(-.02),plane(.04))
     assert contacts[0]>0 and supported[:,1].min()>.05
+    for hz in (60,120):
+        dt=1/hz
+        falling,_=solve(patch,patch,empty,empty,dt=dt)
+        # Integrate the analytic recurrence with the time-normalized drag.
+        steps=int(np.ceil(dt*160))
+        h=dt/steps
+        displacement=speed=0.
+        for _ in range(steps):
+            speed=speed*.963**(160*h)-9.81*h
+            displacement+=speed*h
+        assert np.allclose(falling[:,1],displacement,atol=1e-7)
+        carried,hits=solve(patch,patch,plane(-.02),plane(.012),dt=dt)
+        assert hits[0]>0 and carried[:,1].min()>.022
     # A smaller independent patch approaches a fixed sheet from below.
     layers=np.vstack([patch, np.array(plane(.005))*.1])
     folded,hits=solve(layers,layers,empty,empty,gravity=9.81,waist=.00025)

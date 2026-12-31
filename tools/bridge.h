@@ -83,6 +83,14 @@ static void call(void*,void*,const void*const*args,int64_t argc,void*ret,GDExten
         auto out=(V*)(poses+13*16);
         fill(out,out+n,V{});
         skin_points(src,map,nf,poses,out);
+        // Use spare header space for the exact floor of the skinned body.
+        // A positive flag lets older libraries fall back to a script scan.
+        if(ns==1){
+            float low=out[0].y;
+            for(int i=1;i<n;i++)low=min(low,out[i].y);
+            memcpy(data+4,&low,sizeof(low));
+            data[5]=1;
+        }
         err->error=GDEXTENSION_CALL_OK;
         return;
     }else if(nb==-1){

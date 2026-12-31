@@ -106,7 +106,7 @@ func drape(x: PackedVector3Array,body: PackedVector3Array,skin: PackedInt32Array
         var old=points.duplicate()
         for i in n:
             if free[i]>0:
-                points[i]+=velocity[i]*(.963*h)+accel*h*h
+                points[i]+=velocity[i]*(pow(.963,160*h)*h)+accel*h*h
             else:
                 points[i]=last[i].lerp(x[i],s/8.)
         for pass_id in 6:

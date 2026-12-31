@@ -15,7 +15,8 @@ def mesh(vertices,triangles):
 
 root=Path('demo') if Path('demo/block0.dat').exists() else Path('godot/live')
 args=sys.argv[sys.argv.index('--')+1:]
-steps=32 if '--challenge' in args else 97
+rate=int(sys.argv[sys.argv.index("--physics-hz")+1]) if "--physics-hz" in sys.argv else 20
+steps=1+(31 if '--challenge' in args else 96)*rate//20
 folder=Path(args[0])
 failed=0
 for index in range(4):

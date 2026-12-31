@@ -8,6 +8,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0,'blender')
 from stitch.surface_check import audit
 
+rate=int(sys.argv[sys.argv.index("--physics-hz")+1]) if "--physics-hz" in sys.argv else 20
 folder = Path(sys.argv[sys.argv.index('--')+1])
 cuts = sys.argv[sys.argv.index('--')+2:] or ['CARGO','DRESS','HOODIE','JACKET']
 if cuts==['--challenge']: cuts += ['HOODIE','JACKET','CARGO','DRESS']
@@ -35,7 +36,7 @@ for idx,h in enumerate([1.81,1.68,1.87,1.60]):
         assert np.array_equal(ids[reverse].reshape(-1,3)[:,::-1],faces)
         if cut not in cuts: continue
         belt = abs(base[:,2]/h-.61)<.022
-        for i in range(32 if "--challenge" in cuts else 97):
+        for i in range(1+(31 if "--challenge" in cuts else 96)*rate//20):
             body = np.fromfile(folder/f'body_{idx}_{i:03}.pose','<f4').reshape(-1,3)[:,[0,2,1]]*[1,-1,1]
             assert body.shape==rest.shape and np.isfinite(body).all()
             tree = BVHTree.FromPolygons(body.tolist(),bf,all_triangles=True)

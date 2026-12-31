@@ -4,7 +4,7 @@
 
 Design clothing in Blender from a flat pattern or fit a preset to a character. Sew panels, add pockets and working closures, then simulate the fabric and prepare a game mesh. The separate Godot project demonstrates cloth in motion.
 
-[Install](#downloads) · [Fitting room](#fitting-room) · [Live pattern studio](#live-pattern-studio) · [Fit a jacket](#fit-a-jacket) · [Draft a dress](#draft-a-dress) · [Blender reference](docs/blender-guide.md) · [Godot](#godot-live-cloth) · [Build](#local-build)
+[Install](#downloads) · [Tutorials](tutorials/README.md) · [Fitting room](#fitting-room) · [Live pattern studio](#live-pattern-studio) · [Fit a jacket](#fit-a-jacket) · [Draft a dress](#draft-a-dress) · [Blender reference](docs/blender-guide.md) · [Godot](#godot-live-cloth) · [Build](#local-build)
 
 ## Downloads
 
@@ -16,6 +16,12 @@ Open [GitHub Releases](https://github.com/GrahamCHill/Blender-Clothing/releases)
 | **Stitches-Atelier-Godot-4.2.2.zip** | Run the standalone live cloth demo in Godot 4.5.1 | Extract the ZIP, import **project.godot** and press **F5**. See the [controls](godot/live/README.md). |
 
 The raylib and SDL client bundle is available from the **Stitches-Atelier-Native** Actions artifact or via `python build.py native`. See [native setup](tools/LIVE.md) and the [C++17 examples for raylib, SDL2 and SDL3](runtime/README.md#filled-garment-examples).
+
+## On coat hangers
+
+![Hanging shirt and sleeved dress rendered in Blender](docs/media/coat-hangers.jpg)
+
+In Object Mode, open **Atelier → New on coat hanger** and choose **Shirt** or **Sleeved dress**. The cursor marks the waist. [Make the pair](tutorials/01-hangers.md) or [try a PNG or SVG stamp on a character](tutorials/02-stamp.md).
 
 ## Fitting room
 
@@ -330,13 +336,34 @@ python tools/live_gallery.py SDL3 --library C:/SDL3/SDL3.dll
 
 Each window cycles through HOODIE, JACKET, CARGO and DRESS. Use `--outfit JACKET` to isolate a cut. Add `--capture frames/run` for MP4 and geometry dumps with FFmpeg on PATH. Add `--angles` to capture three close views of avatar A instead. Use `python tools/live_gallery.py test --capture frames/test` for headless geometry. In a source checkout, audit it with `blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_blocks.py -- frames/test`.
 
-To drive a different animation, instantiate `live_cloth.Actor(index)` from the tools directory, call `reset(cut)` on a cut change and supply `step(cut, seconds, pose)` at 50 ms intervals. The returned arrays contain body vertices, clothing vertices and load centres. Pose is a NumPy array shaped (13,4,4) of global pose times inverse bind transforms in metres, Y up. Use pelvis, spine, neck, then thigh, knee, ankle, shoulder and elbow for each side in fitting-room order. Keep the corresponding rest rig and proportions.
+To drive a different animation, instantiate `live_cloth.Actor(index)` from the tools directory, call `reset(cut)` on a cut change and supply `step(cut, seconds, pose)` at 50 ms intervals. For the dress, pass `dt=1/60` or `dt=1/120` and supply a new pose at each matching time. The returned arrays contain body vertices, clothing vertices and load centres. Pose is a NumPy array shaped (13,4,4) of global pose times inverse bind transforms in metres, Y up. Use pelvis, spine, neck, then thigh, knee, ankle, shoulder and elbow for each side in fitting-room order. Keep the corresponding rest rig and proportions.
 
 ### Collision and performance
 
 The Windows x64 fitting room uses a shared C++ kernel for continuous vertex-to-triangle and edge-to-edge tests against moving body and cloth geometry. The solver checks moving segments over the entire step using a bound on relative speed. The belt and other decorative meshes follow the solved cloth. Button seating has a separate constraint. The solver assumes linear vertex paths between poses. Grazing or simultaneous contacts, pre-existing intersections and motion outside that approximation can still clip. The dress uses nearest-surface body constraints and two-sided cloth contacts at 160 Hz, with continuous edge tests within those substeps. Without a compatible library the fallback uses discrete contacts. See [kernel build instructions](tools/LIVE.md).
 
-#### Dress throughput and display speed
+#### Dress physics at 60 and 120 Hz
+
+Use `--physics-hz 60` or `--physics-hz 120` with the dress. In Godot launch `godot --path godot/live res://blocks.tscn -- --cut DRESS --solo --physics-hz 120`. For the Python clients try `python tools/live_gallery.py raylib --outfit DRESS --solo --physics-hz 120`. Omit `--solo` for four bodies.
+
+Each update samples a new pose. The native solver takes three substeps at 60 Hz and two at 120 Hz, retaining nine constraint passes and continuous edge checks each time. The fixed timestep determines simulated time. Hardware and scene load determine how quickly those poses are solved. [Measure your frame budget](tutorials/06-runtime.md) or [audit the saved poses](tools/LIVE.md#high-rate-dress-simulation).
+
+![Godot dress stress test at 120 Hz with measured physics throughput, front, side and back](docs/media/dress-120.gif)
+
+**Physics FPS / missed deadlines** on a Windows RTX 3060 machine. Each cell combines a walk-to-run sequence and a turn, crouch and jump. At 60 Hz each actor has 383 updates with a 16.67 ms budget. At 120 Hz there are 764 updates with an 8.33 ms budget. A four-actor update finishes when all four solves finish. Counts include posing, skinning and belt fitting. Drawing and recording run separately.
+
+| Engine | Solo at 60 Hz | Solo at 120 Hz | Four at 60 Hz | Four at 120 Hz |
+|---|---:|---:|---:|---:|
+| Godot | 110.3 / 0 | 146.1 / 19 | 70.8 / 18 | 88.3 / 764 |
+| raylib | 124.2 / 0 | 177.2 / 0 | 66.6 / 38 | 84.2 / 764 |
+| SDL2 | 125.1 / 0 | 173.9 / 0 | 64.4 / 74 | 84.0 / 764 |
+| SDL3 | 125.3 / 0 | 174.5 / 0 | 67.9 / 19 | 82.9 / 764 |
+
+The GIF samples a half-speed replay of the 120 Hz stress sequence. Its overlay shows averages for that motion alone. The [benchmark instructions](tutorials/06-runtime.md) explain how to collect per-frame data.
+
+Across 18,352 character frames, the geometry checks found no dress/body crossings, nonadjacent dress self-intersections, trim/body crossings or belt/dress crossings. Minimum sampled signed vertex clearance was 6.08 mm. The SDL2 and SDL3 body and fabric arrays matched the audited raylib arrays byte for byte. These checks cover the sampled test motions. They cannot rule out contact between samples or on a different character.
+
+#### Dress throughput and display speed at the default 20 Hz
 
 The benchmark runs four bodies with front, side and back views on an RTX 3060 under Windows. Godot uses a 1728 × 864 viewport and the native clients use 1600 × 800. The solver still runs eight substeps and nine constraint passes per substep. On Windows the shared library uses OpenCL for swept edge candidates when available. The CPU resolves contacts and can perform the entire search on its own.
 

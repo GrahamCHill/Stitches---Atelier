@@ -18,10 +18,9 @@ def submit(actors,cut,tick,out=None,draw_frame=True):
         i,actor=pair
         if cut==1 and not actor.stress:
             actor.buttons[3:]=[not (32<=tick<60),not (23<=tick<70),not (14<=tick<80)]
-        body,x,centers=actor.step(cut,tick*.05,actor.stress_pose(tick) if actor.stress else None)
+        body,x,centers=actor.step(cut,tick/actor.hz,actor.stress_pose(tick*20/actor.hz) if actor.stress else None,dt=1/actor.hz)
         if out:
-            if cut==0 or not (out/f'body_{i}_{tick:03}.pose').exists():
-                body.astype('<f4').tofile(out/f'body_{i}_{tick:03}.pose')
+            body.astype('<f4').tofile(out/f'body_{i}_{tick:03}.pose')
             with (out/f'{gfx.cuts[cut]}_{i}_{tick:03}.bin').open('wb') as file:
                 file.write(x.astype('<f4').tobytes())
                 file.write(centers.astype('<f4').tobytes())
@@ -107,7 +106,12 @@ def main():
     parser.add_argument('--render-fps',type=int,choices=[0,60,120],help='Benchmark separate display clock, 0 means uncapped')
     parser.add_argument('--solo',action='store_true')
     parser.add_argument('--stress',action='store_true',help='Fast turn, deep squat and jump')
+    parser.add_argument('--physics-hz',type=int,choices=(20,60,120),default=20)
+    parser.add_argument('--physics-only',action='store_true',help='Time pose plus solve without mesh uploads or drawing')
     opts=parser.parse_args()
+    if (opts.physics_hz!=20 or opts.physics_only) and (opts.outfit!='DRESS' or opts.render_fps is not None):
+        parser.error('Use --outfit DRESS without --render-fps for physics tests')
+    if opts.physics_only and not opts.timings:parser.error('--physics-only requires --timings')
     if opts.angles and (not opts.capture or opts.backend=='test'):
         parser.error('--angles requires --capture and a renderer')
     if opts.timings and (not opts.bench or not opts.outfit or opts.capture):
@@ -120,6 +124,7 @@ def main():
     actors=[Actor(i) for i in range(1 if opts.solo else 4)]
     for i,actor in enumerate(actors):
         actor.stress=opts.stress
+        actor.hz=opts.physics_hz
         actor.details=bound_trim.load(i)
         actor.batches=[[bound_trim.Batch(actor,i,c,k) for k in range(3)] for c in range(4)]
     if out:out.mkdir(exist_ok=True,parents=True)
@@ -150,7 +155,7 @@ def main():
                 pipe=None
                 if out and engine:
                     pipe=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba',
-                        '-s',f'{gfx.W}x{gfx.H}','-r','20','-i','-','-threads','3','-preset','veryfast',
+                        '-s',f'{gfx.W}x{gfx.H}','-r',str(opts.physics_hz),'-i','-','-threads','3','-preset','veryfast',
                         '-c:v','libx264','-crf','16','-pix_fmt','yuv420p',str(out/(style+'.mp4'))],stdin=subprocess.PIPE)
                 try:
                     if opts.timings:
@@ -166,15 +171,16 @@ def main():
                         continue
                     start=before=time.perf_counter()
                     times=[]
-                    count=32 if opts.stress else 97
-                    pending=submit(actors,cut,0,out,engine is not None)
+                    count=1+(31 if opts.stress else 96)*opts.physics_hz//20
+                    draw=engine is not None and not opts.physics_only
+                    pending=submit(actors,cut,0,out,draw)
                     for tick in range(count):
                         # Dynamic arrays belong to this frame. The following
                         # step can run concurrently with the graphics calls.
                         batches=[f.result() for f in pending]
                         if tick+1<count:
-                            pending=submit(actors,cut,tick+1,out,engine is not None)
-                        if engine:
+                            pending=submit(actors,cut,tick+1,out,draw)
+                        if draw:
                             engine.start()
                             for commands in batches:
                                 for style_id,data in commands:engine.draw(style_id,*data)
@@ -182,7 +188,7 @@ def main():
                         now=time.perf_counter()
                         times.append((now-before)*1000)
                         before=now
-                        if not out and not opts.bench:time.sleep(max(0,start+.05*(tick+1)-now))
+                        if not out and not opts.bench:time.sleep(max(0,start+(tick+1)/opts.physics_hz-now))
                     if opts.timings:np.savetxt(opts.timings,times,fmt='%.6f')
                     sample=times if opts.timings else times[2:]
                     print('Benchmark',len(actors),style,'mean ms',np.mean(sample),'p95',np.percentile(sample,95))

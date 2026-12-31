@@ -192,7 +192,7 @@ class Actor:
         h=dt/8
         for i in range(1,9):
             old=x.copy()
-            x+=self.dress_speed*(.963*h)+(self.wind+[0,-9.81,0])*h*h
+            x+=self.dress_speed*(.963**(160*h)*h)+(self.wind+[0,-9.81,0])*h*h
             x[fixed]=prev[fixed]+(target[fixed]-prev[fixed])*(i/8)
             for _ in range(9):
                 delta=x[b]-x[a]
@@ -246,9 +246,8 @@ class Actor:
         grid[:169]+=blend*(unit(grid[:169]-inner)*(.012*(self.mass[j]>0)+.65*sag)-up*sag)*self.scale
         return (grid[19]+inner[19])*.5
 
-    def step(self,cut,time,pose=None):
+    def step(self,cut,time,pose=None,dt=.05):
         """Optional pose is 13 global pose * inverse bind transforms in Y-up space."""
-        dt=.05
         if self.cut!=cut:self.reset(cut)
         demo=pose is None
         if demo:pose=self.gait(time)

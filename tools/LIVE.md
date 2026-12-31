@@ -25,6 +25,21 @@ The Windows x64 kernel tries the system OpenCL GPU for swept edge candidate sele
 
 For a timed run with one newly solved mesh per rendered frame, append `--outfit DRESS --bench --timings frames/raylibRealRun.txt` to the raylib command. Repeat with `--stress` and a different output path. For independent presentation, add `--render-fps 0`, `--render-fps 60` or `--render-fps 120`. Zero removes the display cap. All three modes retain 20 simulation updates per second and eight physics substeps per update. Each output line contains the zero-based pose number and the presentation interval in milliseconds. Repeated numbers are redraws of the current solution. Create the output directory before starting. Use the same flags with SDL2 or SDL3.
 
+### High-rate dress simulation
+
+Use `--outfit DRESS --physics-hz 60` or `--outfit DRESS --physics-hz 120` with raylib, SDL2 or SDL3. Each tick skins the current pose and solves a fresh surface. The 20 Hz default takes eight internal steps, 60 Hz takes three and 120 Hz takes two. Drag scales with elapsed time and each step keeps nine constraint passes and the same contact tests in the native library. These settings target the dress in the Python live gallery. Other cuts use the original clock.
+
+For solver timings append `--bench --physics-only --timings run.txt`. Add `--solo` for body A and `--stress` for the turn, squat and jump. The measurements include posing, skinning, belt fitting, worker synchronization and cloth. They exclude drawing, trim mesh expansion, encoding and sleep. Without `--physics-only` timings include rendering. Do not combine either high rate with `--render-fps`.
+
+To record for verification replace the timing flags with `--capture frames/raylibSim60Run`. Choose a separate directory per rate and motion. Run both Blender checkers with matching flags.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_blocks.py -- frames/raylibSim60Run DRESS --physics-hz 60
+blender -b --factory-startup --python-exit-code 1 -P godot/tools/check_trim.py -- frames/raylibSim60Run --cut DRESS --physics-hz 60
+```
+
+Add `--challenge` to both checkers for stress captures. Use 289 and 94 poses per actor for 60 Hz, 577 and 187 for 120 Hz, counting the starting pose. The target rate is an integration setting. Check measured throughput and the slowest intervals before choosing a budget.
+
 ### Building the kernel
 
 The Windows x64 archive contains atelier.dll. Rebuild with `python tools/build_kernel.py` using Godot 4.5.1 to generate the extension header and the Visual Studio x64 C++ tools or a Linux x86-64 C++17 compiler. The same library works in both projects. Without the library the Python client runs a slower discrete contact fallback. Regenerate trim with `python tools/game_trim.py` after changing any rest geometry.

@@ -84,7 +84,7 @@ func load_actor(index):
     actors.append(actor)
 
 func bind_animation(index: int, skeleton: Skeleton3D, mapping: Dictionary = {}) -> bool:
-    finish_dress(4)
+    finish_dress(actors.size())
     if index<0 or index>=actors.size() or not actors[index].driver.bind(skeleton,mapping):
         return false
     actors[index].external = true
@@ -180,6 +180,7 @@ func jacket_target(actor: Dictionary, track: Dictionary, height: float):
     if actor.has("last_open") and actor.last_open==openings:
         var cached=track.duplicate()
         cached.points=actor.seated
+        cached.dynamic_rest=true
         return actor.driver.skin(cached)
     var weights: PackedFloat32Array = actor.button_weights
     var rest: PackedVector3Array = track.points
@@ -218,6 +219,7 @@ func jacket_target(actor: Dictionary, track: Dictionary, height: float):
     actor.seated = x
     var working = track.duplicate()
     working.points = x
+    working.dynamic_rest=true
     return actor.driver.skin(working)
 
 # The workers only read the sampled matrices and build new mesh resources.
@@ -247,24 +249,34 @@ func update_all(count=4):
         for i in count: compute_actor(i)
     for i in count: present_actor(i)
 
+var dress_hz := 20
+var physics_only := false
+
+func seconds_per_pose():
+    return 1.0/dress_hz if cut==3 else .05
+
+func pose_count(short_motion):
+    return 1+roundi((31 if short_motion else 96)/20.0/seconds_per_pose())
+
 func sample_pose(index):
     var actor = actors[index]
     var track = actor.tracks[cut+1]
     if challenge:
-        preload("res://test_block_motion.gd").pose(actor.driver.rig,frame,stress)
+        preload("res://test_block_motion.gd").pose(actor.driver.rig,frame*20.0*seconds_per_pose(),stress)
     elif not actor.external:
-        actor.driver.animate(frame*.05)
+        actor.driver.animate(frame*seconds_per_pose())
     actor.driver.sample()
 
 func compute_actor(index):
     var actor = actors[index]
     var track = actor.tracks[cut+1]
-    var body = actor.driver.skin(actor.tracks[0])
-    var x = jacket_target(actor,track,HEIGHTS[index]) if cut==1 else actor.driver.skin(track)
+    var body: PackedVector3Array = actor.driver.skin(actor.tracks[0],not actor.external)
+    var x: PackedVector3Array = jacket_target(actor,track,HEIGHTS[index]) if cut==1 else actor.driver.skin(track)
     if not actor.external:
-        var floor_y = INF
-        for point in body:
-            floor_y = minf(floor_y,point.y)
+        var floor_y: float=actor.tracks[0].get("floor_y",INF)
+        if floor_y==INF:
+            for point: Vector3 in body:
+                floor_y=minf(floor_y,point.y)
         var lift = Transform3D(Basis.IDENTITY,Vector3.DOWN*floor_y)
         body = lift*body
         x = lift*x
@@ -273,11 +285,14 @@ func compute_actor(index):
     var centers = PackedVector3Array()
     var scale_factor = HEIGHTS[index]/1.81
     if cut == 3:
-        for j in actor.belt.size():
-            var k = actor.belt[j]
-            var delta = x[k]-body[actor.targets[j]]
-            x[k] -= delta*actor.weights[j]*maxf(0,1-.013*scale_factor/maxf(delta.length(),.000001))
-        x = track.solver.drape(x,body,actor.tracks[0].faces,track,.05)
+        var belt: PackedInt32Array = actor.belt
+        var targets: PackedInt32Array = actor.targets
+        var weights: PackedFloat32Array = actor.weights
+        for j in belt.size():
+            var k := belt[j]
+            var delta := x[k]-body[targets[j]]
+            x[k] -= delta*weights[j]*maxf(0,1-.013*scale_factor/maxf(delta.length(),.000001))
+        x = track.solver.drape(x,body,actor.tracks[0].faces,track,seconds_per_pose())
     for j in 2:
         var pocket = actor.pockets[j]
         if cut == 2:
@@ -287,12 +302,13 @@ func compute_actor(index):
         track.contact.project(x,body,actor.tracks[0].faces,track.faces,track.solver)
     if cut==3:track.solver.last=x.duplicate()
     actor.result = [body,x,centers]
-    if test and dump!="" and DisplayServer.get_name()=="headless":return
+    if physics_only or test and dump!="" and DisplayServer.get_name()=="headless":return
     var skin = surface(actor.tracks[0],body,index,true)
     var fabric = surface(track,x,index,false)
     actor.models = [skin,fabric,track.tails.mesh(x,track.contact_native)]
 
 func present_actor(index):
+    if physics_only:return
     var actor = actors[index]
     var body = actor.result[0]
     var x = actor.result[1]
@@ -400,8 +416,24 @@ void fragment(){
     env.ambient_light_color = Color.WHITE
     env.ambient_light_energy = .43
     camera.environment = env
-    for i in 4: load_actor(i)
     var args = OS.get_cmdline_user_args()
+    var solo = "--solo" in args and "--blocks-test" not in args
+    for i in (1 if solo else 4): load_actor(i)
+    if solo:
+        camera.position = Vector3(-2.07,3.06,6)
+        camera.size = 4.24
+    if "--cut" in args and args.find("--cut")+1<args.size():
+        cut=maxi(0,CUTS.find(args[args.find("--cut")+1]))
+    if "--physics-hz" in args:
+        if args.find("--physics-hz")+1>=args.size():
+            get_tree().quit(1)
+            return
+        dress_hz=int(args[args.find("--physics-hz")+1])
+        if dress_hz not in [20,60,120] or "--render-fps" in args:
+            push_error("Choose 20, 60 or 120 Hz without --render-fps")
+            get_tree().quit(1)
+            return
+    physics_only="--physics-only" in args and "--bench" in args
     if "--details" in args:
         # A grazing key and close shadow range reveal the raised hardware.
         light.rotation_degrees = Vector3(-39,-54,0)
@@ -435,7 +467,7 @@ void fragment(){
             if "--cut" in args and CUTS[c]!=args[args.find("--cut")+1]:continue
             cut = c
             var times = []
-            var steps=32 if stress else 97
+            var steps=pose_count(stress)
             frame=0
             if timed:
                 update_all(count)
@@ -445,9 +477,10 @@ void fragment(){
                 await render_clock(count,steps,int(args[args.find("--render-fps")+1]),args[args.find("--timings")+1])
                 continue
             var start=Time.get_ticks_usec()
-            if c==3:begin_dress(count)
+            var pipeline = c==3 and count>1
+            if pipeline:begin_dress(count)
             for f in steps:
-                if c==3:
+                if pipeline:
                     finish_dress(count)
                     if f+1<steps:
                         frame=f+1
@@ -455,7 +488,7 @@ void fragment(){
                 else:
                     frame=f
                     update_all(count)
-                await RenderingServer.frame_post_draw
+                if not physics_only:await RenderingServer.frame_post_draw
                 var now=Time.get_ticks_usec()
                 if timed or f>1:times.append((now-start)*.001)
                 start=now
@@ -494,7 +527,7 @@ void fragment(){
                 camera.size = [.41,.33,.33,.335][c]
                 if c==2:
                     camera.position.x = -2.07
-            for f in (32 if challenge else 97):
+            for f in pose_count(challenge):
                 if ("--details" in args or "--angles" in args) and f>0: break
                 if "--preview" in args and f!=73: continue
                 frame = f
@@ -523,23 +556,36 @@ void fragment(){
 func _process(dt):
     if test or paused: return
     elapsed += dt
-    if elapsed >= .05:
-        elapsed = fmod(elapsed,.05)
-        if cut==3:
+    var period: float=seconds_per_pose()
+    if cut==3 and dress_hz>20 and actors.size()==1 and not actors[0].external:
+        # A 60 Hz display can consume a 120 Hz procedural simulation. Draw
+        # only the last pose due, keeping every intermediate collision solve.
+        # Bound the backlog after a pause without jumping the pose index.
+        elapsed=minf(elapsed,4*period)
+        while elapsed>=period:
+            elapsed-=period
+            physics_only=elapsed>=period
+            update_all(1)
+            frame=(frame+1)%pose_count(false)
+        physics_only=false
+        return
+    if elapsed >= period:
+        elapsed = fmod(elapsed,period)
+        if cut==3 and actors.size()>1:
             if pending_job>=0:
-                finish_dress(4)
-                frame = (frame+1)%97
-            begin_dress(4)
+                finish_dress(actors.size())
+                frame = (frame+1)%pose_count(false)
+            begin_dress(actors.size())
         else:
-            update_all()
-            frame = (frame+1)%97
+            update_all(actors.size())
+            frame = (frame+1)%pose_count(false)
 
 func _input(e):
     if test or not e is InputEventKey or not e.pressed or e.echo: return
     if e.keycode == KEY_ESCAPE: get_tree().change_scene_to_file("res://main.tscn")
     if e.keycode == KEY_SPACE: paused = not paused
     if e.keycode in [KEY_1,KEY_2,KEY_3,KEY_4]:
-        finish_dress(4)
+        finish_dress(actors.size())
         cut = e.keycode-KEY_1
         frame = 0
     if cut==1 and e.keycode in [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B,KEY_N]:

@@ -117,4 +117,7 @@ Use `--stress` for 32 poses that combine an 83° turn in each direction, a 96° 
 
 ## Dress timing
 
+Launch `godot --path godot/live res://blocks.tscn -- --cut DRESS --physics-hz 120 --solo` for a single dress and three views. Omit `--solo` to run four actors. Choose 60 or 120 Hz for higher-rate physics. The default is 20 Hz. For measurements add `--bench --physics-only --timings /absolute/path/run.txt`. This includes animation and cloth, excludes graphics and records one duration per fresh pose. Use `--stress` with the benchmark for the turn, squat and jump. Use a different timing file for each trial. High-rate physics and the independent redraw test below are mutually exclusive.
+
+
 Run `godot --path godot/live res://blocks.tscn -- --bench --cut DRESS --timings /absolute/path/run.txt` using a writable output directory. Add `--stress` for the turn, squat and jump. With no presentation limit flag, each measured frame has a new physics result. Add `--render-fps 0`, `--render-fps 60` or `--render-fps 120` to redraw at an independent rate, using 0 for uncapped. The output then records pose number and interval in milliseconds. This mode holds the most recent solved mesh between 20 Hz updates. The Windows x64 GDExtension uses the system OpenCL GPU for the edge broad phase if available and falls back to CPU on failure. Set `ATELIER_CPU_ONLY=1` to test the CPU path.

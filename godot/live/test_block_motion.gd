@@ -2,7 +2,7 @@
 extends RefCounted
 
 # Independent Skeleton3D input for the binding test. Dip, turn, jump and land.
-static func pose(source: Skeleton3D, frame: int, stress=false):
+static func pose(source: Skeleton3D, frame: float, stress=false):
     var u = frame/31.
     var crouch = pow(sin(2.*PI*u),2)
     var jump = maxf(0.,1.-pow((u-.5)/.16,2))

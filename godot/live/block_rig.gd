@@ -10,6 +10,7 @@ var bones := PackedInt32Array()
 var inverse: Array[Transform3D] = []
 var pose: Array[Transform3D] = []
 var height: float
+var palette := PackedByteArray()
 
 func _init(parent: Node, points: PackedVector3Array, h: float):
     height = h
@@ -45,6 +46,12 @@ func sample():
     pose.clear()
     for i in bones.size():
         pose.append(rig.get_bone_global_pose(bones[i])*inverse[i])
+    var matrices=PackedFloat32Array()
+    for m in pose:
+        var b=m.basis
+        var t=m.origin
+        matrices.append_array(PackedFloat32Array([b.x.x,b.y.x,b.z.x,t.x,b.x.y,b.y.y,b.z.y,t.y,b.x.z,b.y.z,b.z.z,t.z,0,0,0,1]))
+    palette=matrices.to_byte_array()
 
 # Procedural preview. No pose tables. All four bodies use the same local rotations.
 func animate(time: float):
@@ -110,29 +117,41 @@ func prepare(track: Dictionary, dress: bool):
                 sparse.encode_s32(offset*12+4,ids[offset])
                 sparse.encode_float(offset*12+8,weights[offset])
                 offset+=1
-        track.sparse=sparse
+        # Rest geometry and influences are immutable for this track. Change
+        # only the transform palette between solves, retaining the output span.
+        var buf=PackedInt32Array([track.points.size(),-2,ids.size(),0,0,0,0,0]).to_byte_array()
+        buf.append_array(track.points.to_byte_array())
+        buf.append_array(sparse)
+        track.palette_start=buf.size()
+        buf.resize(buf.size()+13*64+12*track.points.size())
+        track.skin_buffer=buf
 
-func skin(track: Dictionary) -> PackedVector3Array:
+func skin(track: Dictionary, measure_floor=false) -> PackedVector3Array:
     var out := PackedVector3Array()
     var points: PackedVector3Array = track.points
     var ids: PackedInt32Array = track.ids
     var weights: PackedFloat32Array = track.weights
     var ends: PackedInt32Array = track.ends
     var j := 0
-    if track.has("sparse"):
-        var buf=PackedInt32Array([points.size(),-2,ids.size(),0,0,0,0,0]).to_byte_array()
-        buf.append_array(points.to_byte_array())
-        buf.append_array(track.sparse)
-        var matrices=PackedFloat32Array()
-        for m in pose:
-            var b=m.basis
-            var t=m.origin
-            matrices.append_array(PackedFloat32Array([b.x.x,b.y.x,b.z.x,t.x,b.x.y,b.y.y,b.z.y,t.y,b.x.z,b.y.z,b.z.z,t.z,0,0,0,1]))
-        buf.append_array(matrices.to_byte_array())
-        var start=buf.size()
-        buf.resize(start+12*points.size())
-        var result=ClassDB.class_call_static("AtelierKernel","compute",buf)
-        out=result.slice(start).to_vector3_array()
+    if track.has("skin_buffer"):
+        var buf: PackedByteArray=track.skin_buffer
+        track.skin_buffer=null
+        buf.encode_s32(12,int(measure_floor))
+        var start: int=track.palette_start
+        if track.get("dynamic_rest",false):
+            # Button seating updates rest points without changing influences.
+            var influences=buf.slice(32+12*points.size(),start)
+            buf.resize(32)
+            buf.append_array(points.to_byte_array())
+            buf.append_array(influences)
+        else:
+            buf.resize(start)
+        buf.append_array(palette)
+        buf.resize(start+13*64+12*points.size())
+        var result: PackedByteArray=ClassDB.class_call_static("AtelierKernel","compute",buf)
+        track.skin_buffer=buf
+        track.floor_y=result.decode_float(16) if measure_floor and result.decode_s32(20)==1 else INF
+        out=result.slice(start+13*64).to_vector3_array()
     else:
         out.resize(points.size())
         for i in points.size():

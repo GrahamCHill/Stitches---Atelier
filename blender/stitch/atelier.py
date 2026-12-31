@@ -176,6 +176,49 @@ def show_source(ctx,obj):
     activate(ctx,src)
 
 
+class STITCH_OT_rack(bpy.types.Operator):
+    """Draft a garment at the waist cursor and settle a copy on a wooden coat hanger"""
+    bl_idname='stitch.rack'
+    bl_label='Create on coat hanger'
+    bl_options={'REGISTER','UNDO'}
+    cut: EnumProperty(items=[('TEE','Shirt',''),('GOWN','Sleeved dress','')])
+
+    @classmethod
+    def poll(cls,ctx):
+        return ctx.mode=='OBJECT'
+
+    def execute(self,ctx):
+        from . import draft,sew
+        pattern=ctx.scene.stitch
+        s=ctx.scene.atelier
+        old=pattern.style,pattern.body,pattern.split,s.hanger,s.keep_shape
+        previous=ctx.active_object
+        created=[]
+        try:
+            pattern.style=self.cut
+            pattern.body=None
+            pattern.split=False
+            s.hanger='WOOD'
+            s.keep_shape=False
+            draft(ctx,pattern)
+            created.append(ctx.active_object)
+            sew(ctx,created[0])
+            source=ctx.active_object
+            created.append(source)
+            hung=copy_finish(ctx,source,s,True)
+            hung.name='Stitches — Atelier | Hanging '+('shirt' if self.cut=='TEE' else 'dress')
+            activate(ctx,hung)
+        except (RuntimeError,ValueError) as err:
+            for ob in reversed(created):
+                bpy.data.objects.remove(ob,do_unlink=True)
+            if previous:activate(ctx,previous)
+            self.report({'ERROR'},str(err))
+            return {'CANCELLED'}
+        finally:
+            pattern.style,pattern.body,pattern.split,s.hanger,s.keep_shape=old
+        return {'FINISHED'}
+
+
 class STITCH_OT_atelier(bpy.types.Operator):
     bl_idname='stitch.atelier'
     bl_label='Atelier'
@@ -308,6 +351,10 @@ class STITCH_PT_atelier(bpy.types.Panel):
             if s.hanger!='NONE':
                 fields(body,'wood metal stamp peg hanger_x hanger_z')
         fields(ui,'frames')
+        ui.label(text='New on coat hanger')
+        row=ui.row(align=True)
+        row.operator('stitch.rack',text='Shirt').cut='TEE'
+        row.operator('stitch.rack',text='Sleeved dress').cut='GOWN'
         if not (ctx.object and ctx.object.get('atelier_hung')):
             button('HANG','Simulate hanging copy')
         head,body=ui.panel('atelier_photo',default_closed=True)
@@ -317,4 +364,4 @@ class STITCH_PT_atelier(bpy.types.Panel):
         button('STUDIO','Create studio scene')
 
 
-classes=(AtelierSettings,STITCH_OT_atelier,STITCH_PT_atelier)
+classes=(AtelierSettings,STITCH_OT_rack,STITCH_OT_atelier,STITCH_PT_atelier)
