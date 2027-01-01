@@ -145,6 +145,8 @@ class Cloth:
                     bend.append((opposite[edge],k,.18,1.))
                 else:
                     opposite[edge] = k
+        self.fabric_groups=int(bool(fabric))+int(bool(bend))
+        self.sculpt_rest=None
         for rows in ([(i,j,k,1.) for i,j,k in fabric],bend,
                      [(i,j,.8,r) for i,j,r in folds]+[(i,j,.95,0.) for i,j in links]):
             if not rows:
@@ -201,6 +203,7 @@ class Cloth:
         x += velocity
         x[:,2] -= .00065
         if hasattr(self,"wrap"):self.wrap.friction(self)
+        if self.sculpt_rest is not None:self.sculpt_rest.bend(self)
         self.accelerated=False
         if (getattr(self,'live_preview',False) and self.contact and self.collider and
                 grab is None and not hasattr(self,'skirt') and not hasattr(self,'zip') and
@@ -239,6 +242,7 @@ class Cloth:
                     hit,n,_,dist = self.collider.find_nearest(q,.045)
                     if hit is not None:
                         margin = .015+self.clearance[i]+self.relief[i]
+                        if self.sculpt_rest is not None:margin+=self.sculpt_rest.margin[i]
                         if (q-hit).dot(n)<margin:
                             x[i] = hit+n*margin-self.origin
         if self.collider and hasattr(self.collider,"resolve_faces"):

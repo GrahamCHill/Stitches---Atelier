@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Render the audited kimono_motion.py frames in Blender Workbench."""
-import bpy,math,numpy as np
+import bpy,math,sys,numpy as np
 from pathlib import Path
-root=Path(__file__).resolve().parents[2]/'frames'/'kimotion'
+root=Path(__file__).resolve().parents[2]/'frames'/('sculpt-motion' if '--sculpt' in sys.argv else 'kimotion')
 if not bpy.app.background:raise RuntimeError("Use Blender background mode")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene

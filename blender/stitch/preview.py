@@ -64,6 +64,7 @@ class Preview:
             self.neighbors=adjacency(w.neighbors)
             self.weld=w
         margin=.015+sim.clearance+sim.relief
+        if sim.sculpt_rest is not None:margin+=sim.sculpt_rest.margin
         pin=packed(sim.pin,float)
         targets=packed(sim.targets,float)
         lib.preview_step(self.handle,len(x),ptr(x),len(self.faces),ptr(self.faces),

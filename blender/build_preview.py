@@ -3,13 +3,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import shutil
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from build_workspace import build_workspace
 
 def compile_preview(folder):
     folder=Path(folder).resolve()
     src=folder/'preview.cpp'
-    with tempfile.TemporaryDirectory() as tmp:
+    with build_workspace() as tmp:
         if sys.platform=='win32':
             setup=''
             if not shutil.which('cl'):

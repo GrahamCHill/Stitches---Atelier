@@ -397,6 +397,12 @@ class STITCH_PT_sidebar(bpy.types.Panel):
 
     def draw(self, context):
         ui = self.layout
+        obj=context.active_object
+        if obj and obj.get("atelier_sculpt_edit") and context.mode in {'SCULPT','OBJECT'}:
+            ui.label(text="Live sculpt • Keep topology fixed")
+            ui.operator('stitch.live_sculpt',text="Save live sculpt",icon='CHECKMARK').action='SAVE'
+            ui.operator('stitch.live_sculpt',text="Discard sculpt changes").action='CANCEL'
+            return
         if context.mode == 'EDIT_MESH':
             if 'pattern_count' in context.object:
                 ui.label(text='Edit panels in X and Z')
@@ -441,6 +447,10 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         ui.operator('stitch.studio',text='Stitch selected planes',icon='MESH_PLANE').block='PLANES'
         box=ui.box()
         if obj and obj.type=='MESH':
+            if obj.get("atelier_design"):
+                ui.operator('stitch.live_sculpt',icon='SCULPTMODE_HLT').action='START'
+                if obj.get("atelier_live_sculpt"):
+                    ui.operator('stitch.live_sculpt',text="Clear live sculpt").action='CLEAR'
             ui.operator('stitch.sculpt_copy',icon='SCULPTMODE_HLT')
             if "Obi tension" in obj:ui.prop(obj,'["Obi tension"]',text="Obi tension (refit)")
         box.label(text="Fit a live block")
@@ -537,8 +547,8 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         tools.draw(ui, s)
 
 
-from . import interiors, live_cut, wraps, regions, wardrobe, footwear, board, studio, stamps
-classes = live_cut.classes + (interiors.STITCH_OT_interiors, stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, studio.STITCH_OT_sculpt_copy, board.STITCH_OT_board,) + wraps.classes + regions.classes + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
+from . import live_sculpt, interiors, live_cut, wraps, regions, wardrobe, footwear, board, studio, stamps
+classes = live_cut.classes + (live_sculpt.STITCH_OT_live_sculpt, interiors.STITCH_OT_interiors, stamps.STITCH_OT_stamp_file, studio.STITCH_OT_studio, studio.STITCH_OT_sculpt_copy, board.STITCH_OT_board,) + wraps.classes + regions.classes + footwear.classes + wardrobe.classes + shell.classes + anchors.classes + cascadeur.classes + game_export.classes + (drape_finish.STITCH_OT_patch,details.STITCH_OT_details,live.STITCH_OT_live,autofit.STITCH_OT_fit,motion.STITCH_OT_motion,) + closures.classes + atelier.classes + trim.classes + (accessories.AccessorySettings, accessories.STITCH_OT_accessory,
            accessories.STITCH_PT_accessories, StitchSettings, STITCH_OT_build, tools.STITCH_OT_tool,
            tools.freeform.STITCH_OT_trace, STITCH_OT_pick_panel, STITCH_PT_sidebar)
 

@@ -3,13 +3,17 @@
 from pathlib import Path
 import os
 import subprocess
-import tempfile
 
 repo=Path(__file__).resolve().parents[1]
+import sys
+if not (Path(__file__).parent/'build_workspace.py').exists():
+    sys.path.insert(0,str(repo))
+from build_workspace import build_workspace
+
 out=repo/'godot/live'
 if not out.is_dir():
     out=repo  # unpacked Godot project
-with tempfile.TemporaryDirectory() as tmp:
+with build_workspace() as tmp:
     subprocess.run([os.getenv('GODOT','godot'),'--headless','--dump-gdextension-interface'],cwd=tmp,check=True)
     src=repo/'tools/atelier.cpp'
     if os.name=='nt':

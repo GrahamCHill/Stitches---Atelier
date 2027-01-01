@@ -33,6 +33,9 @@ class STITCH_OT_studio(bpy.types.Operator):
 
     def invoke(self,ctx,event):
         from . import create
+        if ctx.object and ctx.object.get("atelier_sculpt_edit"):
+            self.report({'ERROR'},"Save or discard the live sculpt before opening the pattern")
+            return {'CANCELLED'}
         self.area = ctx.area
         self.region = next(r for r in ctx.area.regions if r.type=='WINDOW')
         sp = ctx.space_data
@@ -205,6 +208,7 @@ class STITCH_OT_studio(bpy.types.Operator):
             if child.get("atelier_load"):
                 bpy.data.objects.remove(child,do_unlink=True)
         self.play = self.animate = self.stepping = False
+        self.sculpt=None
         self.overlay_cache=None
         self.control=None
         panel_ids = []
@@ -242,6 +246,8 @@ class STITCH_OT_studio(bpy.types.Operator):
                     if int(index)<len(field):
                         field[int(index)] = value
         self.obj["atelier_design"] = json.dumps(self.data)
+        if self.sim and self.obj.get("atelier_live_sculpt") and not self.data.get("cut"):
+            self.update_surface()
 
     def join_seams(self):
         from .seam_join import Weld
@@ -254,8 +260,10 @@ class STITCH_OT_studio(bpy.types.Operator):
             raise ValueError("Let the seams close before joining")
         weld = Weld(len(sim.x),sim.links,sim.faces)
         STITCH_OT_studio.write_joined(self,weld)
+        if self.obj.get("atelier_live_sculpt"):self.update_surface()
 
     def write_joined(self,weld):
+        self.sculpt=None
         sim=self.sim
         mesh = self.obj.data
         import numpy as np
@@ -324,6 +332,22 @@ class STITCH_OT_studio(bpy.types.Operator):
                         source = getattr(s,"cargo_"+side) if self.sim.loaded[j] else None
                         self.sim.loads[j].display(self.obj,source,x,len(x)-676+j*338,
                             self.sim.scale,getattr(s,"mass_"+side),dt)
+        if self.obj.get("atelier_live_sculpt"):
+            from .live_sculpt import Layer,base_attribute
+            if self.sculpt is None:self.sculpt=Layer(self.obj)
+            if not self.sculpt.compatible:
+                self.note="Sculpt suspended   /   Restore the original panel topology"
+            elif self.sim.sculpt_rest is None:
+                from .sculpt_physics import SculptRest
+                base_attribute(self.obj.data,x)
+                self.sim.sculpt_rest=SculptRest(self.sim)
+                self.sim.sculpt_rest.set_shape(self.sim,x,self.sculpt.deform(x)-x)
+                self.update_surface(dt)
+                return
+            elif self.sim.sculpt_rest.stepped:
+                # Only the editing reference is transported. The displayed
+                # coordinates are the collision-resolved solver output.
+                base_attribute(self.obj.data,x-(self.sculpt.deform(x)-x))
         self.obj.data.vertices.foreach_set("co",x.astype('f').ravel())
         self.obj.data.update()
 
@@ -360,6 +384,18 @@ class STITCH_OT_studio(bpy.types.Operator):
         from mathutils.bvhtree import BVHTree
         ray = view.region_2d_to_vector_3d(self.region,self.rv,self.mouse)
         start = view.region_2d_to_origin_3d(self.region,self.rv,self.mouse)-self.obj.location
+        if self.tool=="Sculpt":
+            from .live_sculpt import Layer
+            if self.sculpt is None:self.sculpt=Layer(self.obj)
+            x=self.sculpt.stroke(self.obj,start,ray,self.radius,self.invert,self.erase)
+            if x is None:return
+            from .sculpt_physics import SculptRest
+            from .live_sculpt import original
+            ref=original(self.obj.data)
+            if self.sim.sculpt_rest is None:self.sim.sculpt_rest=SculptRest(self.sim)
+            self.sim.sculpt_rest.set_shape(self.sim,ref,x-ref)
+            self.update_surface()
+            return
         tree = BVHTree.FromPolygons(self.sim.x.tolist(),self.sim.faces,all_triangles=True)
         hit,n,_,_ = tree.ray_cast(start,ray)
         if hit is None:
@@ -455,7 +491,7 @@ class STITCH_OT_studio(bpy.types.Operator):
             cx,cy=self.project((0,0),s)
             title = "NEW" if s>=len(self.data["pieces"]) else ("SIDE" if self.data["pieces"][s].get("side_plane") else "FLAT")
             label(cx-32,cy+self.row_h*.43,f"{s+1:02}   {title}",COLORS[0] if self.slot==s else MUTED)
-        label(14,105,"N Plane   P Pin   C Ease   B Raise   T Stamp   A Animate   V Side   +/- Zoom",MUTED,12)
+        label(14,105,"N Plane   P Pin   C Ease   S Sculpt   B Raise   T Stamp   A Play   V Side   +/- Zoom",MUTED,12)
         box(0,h-78,w,78,bg)
         label(16,h-29,"ATELIER    /    PATTERN",WHITE,16)
         label(w-171,h-28,"M   Mirror "+("ON" if self.mirror else "off")+"    •    5 cm",COLORS[0])
@@ -463,8 +499,8 @@ class STITCH_OT_studio(bpy.types.Operator):
             if t==self.tool:
                 box(i*w/8,h-72,w/8,30,(.025,.28,.25,1))
             label(i*w/8+5,h-62,t,size=12)
-        if self.sim and self.tool in {"Pin","Ease","Raise"}:
-            field = {"Pin":self.sim.pin,"Ease":self.sim.clearance,"Raise":self.sim.relief}[self.tool]
+        if self.sim and self.tool in {"Pin","Ease","Raise","Sculpt"}:
+            field = {"Pin":self.sim.pin,"Ease":self.sim.clearance,"Raise":self.sim.relief,"Sculpt":()}[self.tool]
             for i,value in enumerate(field):
                 if value>0:
                     q = view.location_3d_to_region_2d(self.region,self.rv,self.obj.location+Vector(self.sim.x[i]))
@@ -761,8 +797,9 @@ class STITCH_OT_studio(bpy.types.Operator):
         if key=='LEFTMOUSE':
             if 0<=self.mouse.x<self.w:
                 self.click()
-            elif self.sim and self.tool in {"Pin","Ease","Raise"}:
-                self.save()
+            elif self.sim and self.tool in {"Pin","Ease","Raise","Sculpt"}:
+                if self.tool!="Sculpt":self.save()
+                self.invert=event.ctrl
                 self.painting = True
                 self.erase = event.shift
                 self.brush()
@@ -795,6 +832,10 @@ class STITCH_OT_studio(bpy.types.Operator):
                 self.center()
             self.tool='Move'
             self.note="New plane   /   Choose Sew and pick two edges"
+        elif key=="S" and self.sim:
+            self.tool="Sculpt"
+            self.first=None
+            self.note="Sculpt   /   Ctrl indent   Shift erase   [ ] radius"
         elif key in {"P","C","B"} and self.sim:
             self.tool = {"P":"Pin","C":"Ease","B":"Raise"}[key]
             self.first = None
@@ -857,7 +898,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         elif key=='R':
             self.rebuild()
         elif key in {'LEFT_BRACKET','RIGHT_BRACKET'}:
-            if self.tool in {"Pin","Ease","Raise"}:
+            if self.tool in {"Pin","Ease","Raise","Sculpt"}:
                 self.radius = max(.01,self.radius+(.01 if key=="RIGHT_BRACKET" else -.01))
                 self.note = f"{self.tool} radius {self.radius*100:.1f} cm"
                 return {'RUNNING_MODAL'}

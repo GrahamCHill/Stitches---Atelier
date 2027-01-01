@@ -11,6 +11,37 @@ import stitch, stride
 from stitch.contact import Body
 from stitch.kimono import fit,draft
 
+def check_frame(w,x,tree):
+    faces=w.faces
+    material=np.asarray(w.mats)
+    assert np.isfinite(x).all()
+    cloth=BVHTree.FromPolygons(x.tolist(),faces,all_triangles=True)
+    hits=cloth.overlap(tree.tri_tree)
+    crossing=[(i,j) for i,j in cloth.overlap(cloth)
+              if i<j and set(faces[i]).isdisjoint(faces[j])]
+    counts=[sum(i<w.band_start and material[i]==0 for i,_ in hits),
+            sum(i<w.band_start and material[i]!=0 for i,_ in hits),
+            sum(i>=w.band_start for i,_ in hits),
+            sum(j<w.band_start for i,j in crossing),
+            sum(i<w.band_start<=j for i,j in crossing),
+            sum(i>=w.band_start for i,j in crossing)]
+    # Check the closure separately. Open panels can pass a collision test.
+    # Cast from in front of the moving obi at 2 mm intervals along its midline.
+    local=(x-x[w.start:].mean(axis=0))@w.rotation.T
+    panels=[BVHTree.FromPolygons(local.tolist(),w.layers[j],all_triangles=True)
+            for j in (0,2)]
+    overlap=0
+    run=0
+    for lateral in range(-140,141,2):
+        ray=(lateral/1000,-1,0)
+        back,front=[panel.ray_cast(ray,(0,1,0),1.)[0] for panel in panels]
+        if back is not None and front is not None and front.y<back.y:
+            run+=1
+            overlap=max(overlap,(run-1)*2)
+        else:
+            run=0
+    return counts,overlap
+
 def main():
     ctx=bpy.context
     out=root/'frames/kimotion'
@@ -52,36 +83,11 @@ def main():
             sim.advance()
         assert not sim.pin.any() and sim.contact
         x=w.positions(sim.weld.reduce(sim.x)).astype("f")+np.asarray(origin,dtype="f")
-        assert np.isfinite(x).all()
-        cloth=BVHTree.FromPolygons(x.tolist(),faces,all_triangles=True)
-        hits=cloth.overlap(tree.tri_tree)
-        crossing=[(i,j) for i,j in cloth.overlap(cloth)
-                  if i<j and set(faces[i]).isdisjoint(faces[j])]
-        counts=[sum(i<w.band_start and material[i]==0 for i,_ in hits),
-                sum(i<w.band_start and material[i]!=0 for i,_ in hits),
-                sum(i>=w.band_start for i,_ in hits),
-                sum(j<w.band_start for i,j in crossing),
-                sum(i<w.band_start<=j for i,j in crossing),
-                sum(i>=w.band_start for i,j in crossing)]
-        # Check the closure separately. Open panels can pass a collision test.
-        # Cast from in front of the moving obi at 2 mm intervals along its midline.
-        local=(x-x[w.start:].mean(axis=0))@w.rotation.T
-        panels=[BVHTree.FromPolygons(local.tolist(),w.layers[j],all_triangles=True)
-                for j in (0,2)]
-        overlap=0
-        run=0
-        for lateral in range(-140,141,2):
-            ray=(lateral/1000,-1,0)
-            back,front=[panel.ray_cast(ray,(0,1,0),1.)[0] for panel in panels]
-            if back is not None and front is not None and front.y<back.y:
-                run+=1
-                overlap=max(overlap,(run-1)*2)
-            else:
-                run=0
+        counts,overlap=check_frame(w,x,tree)
         if '--compare' in sys.argv:
             with np.load(out/f'{f:03}.npz') as saved:
                 assert np.allclose(saved['x'],x,atol=1e-6)
-        np.savez(out/f'{f:03}.npz',x=x,body=tree.xyz,counts=counts,hits=hits,crossing=crossing)
+        np.savez(out/f'{f:03}.npz',x=x,body=tree.xyz,counts=counts)
         report.append([f,*counts,overlap])
         print(f,*counts,flush=True)
     np.savetxt(out/'audit.csv',report,fmt='%d',delimiter=',',comments='',

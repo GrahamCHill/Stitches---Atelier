@@ -5,9 +5,9 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import tomllib
 import zipfile
+from build_workspace import build_workspace
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("target", nargs="?", choices=("all", "blender", "godot", "native"), default="all")
@@ -18,6 +18,7 @@ out.mkdir(exist_ok=True)
 
 
 def include_kernel(archive, prefix):
+    archive.write(repo / "build_workspace.py", "tools/build_workspace.py")
     for name in ("atelier.cpp", "bridge.h", "edge_contact.h", "edge_gpu.h", "drape.h", "deform.h", "build_kernel.py"):
         archive.write(repo / "tools" / name, "tools/" + name)
     for name in ("atelier.dll", "atelier.so"):
@@ -35,7 +36,7 @@ def run(*args, marker=None, timeout=180):
         raise RuntimeError(f"Failed verification: {args}")
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with build_workspace() as tmp:
     work = Path(tmp)
     blender = os.getenv("BLENDER", "blender")
     godot = os.getenv("GODOT", "godot")

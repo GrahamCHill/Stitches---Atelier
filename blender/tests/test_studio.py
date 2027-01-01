@@ -11,6 +11,21 @@ data = dict(pieces=[piece,piece],seams=[[[0,1],[1,1],False]])
 geom = build(data,.025)
 assert geom[-1] and not geom[-2]
 assert max(w for _,_,w in geom[3])>.9
+# Editing changes physical rest data without adding velocity. Erasing
+# restores the original cut, including its seam constraints.
+from stitch.sculpt_physics import SculptRest
+sheet = Cloth(geom,None,(0,0,0))
+shape = SculptRest(sheet)
+base = sheet.x.copy()
+delta = np.zeros_like(base)
+delta[0,1] = .01
+shape.set_shape(sheet,base,delta)
+assert np.any(shape.margin) and np.allclose(sheet.old,sheet.x)
+assert any(np.any(group[3]!=rest) for group,rest in zip(sheet.groups,shape.rest))
+shape.set_shape(sheet,base,np.zeros_like(delta))
+assert not np.any(shape.margin) and np.allclose(sheet.x,base)
+assert all(np.allclose(group[3],rest) for group,rest in zip(sheet.groups,shape.rest))
+
 piece["angle"] = 90
 rotated = build(data,.025)
 assert rotated[3]!=geom[3]
@@ -310,4 +325,23 @@ for tension in (0.,1.):
     if tension==0:loose=wrap.x.copy()
     else:assert not np.allclose(loose,wrap.x)
 print("Kimono tension and unpinned grip passed")
+# Exercise Blender attribute storage and the exact surface map used by playback.
+from stitch.live_sculpt import Layer,coordinates,original
+sample=bpy.data.meshes.new("Sculpt persistence")
+sample.from_pydata([(0,0,0),(1,0,0),(0,1,0)],[],[(0,1,2)])
+sample.update()
+garment=bpy.data.objects.new("Live sculpt test",sample)
+source=coordinates(sample)
+change=np.array([[0.,0.,.012],[.02,.01,0],[0,0,0]])
+Layer(garment).store(garment,source,change)
+assert np.allclose(original(sample),source)
+rot=np.array([[0.,0.,-1.],[0.,1.,0.],[1.,0.,0.]])
+moved=source@rot+[1,2,3]
+assert np.allclose(Layer(garment).apply(sample,moved),moved+change@rot)
+assert np.allclose(original(sample),moved)
+sample.clear_geometry()
+sample.from_pydata(source.tolist(),[],[(2,1,0)])
+sample.update()
+assert not Layer(garment).compatible
+print("Live sculpt rotation and topology guard passed")
 print("Live pattern solver passed")

@@ -58,6 +58,8 @@ jobs:
           cmake --build build-adapters --config Release
           if ($LASTEXITCODE) { exit 1 }
           ctest --test-dir build-adapters -C Release --output-on-failure
+      - name: Check Windows compiler directory cleanup
+        run: python blender/tests/test_build_workspace.py
       - name: Compile the shared cloth kernel
         run: python tools/build_kernel.py
       - name: Build Blender, Godot and native packages and run checks

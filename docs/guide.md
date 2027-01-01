@@ -128,9 +128,9 @@ To repeat the longer motion test from the repository root, run the command below
 blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_live_walk.py -- 0
 ```
 
-#### Fit a kimono and sculpt a copy
+#### Fit and sculpt a live kimono
 
-Choose **Fit a live block → Kimono + obi** with the avatar in its rest pose. Press **A** to animate. Use **Esc** and **Sculpt garment copy** for a separate static sculpt with face sets. [Follow the fitting lesson and review the motion test](../tutorials/13-kimono-wrap.md).
+Choose **Fit a live block → Kimono + obi** with the avatar in its rest pose. Press **A** to animate. Use **S** in the studio to sculpt the cloth. The edits change spring rest lengths, preferred curvature and body clearance. [Watch the three-view simulation](media/kimono-physics.gif). Use **Esc → Sculpt live garment** for native brushes on the original object, then **Save live sculpt**. Choose **Sculpt garment copy** for a separate static sculpt with face sets. [Sculpt controls and limits](../tutorials/13-kimono-wrap.md#sculpt-the-live-garment). [Follow the fitting lesson and review the motion test](../tutorials/13-kimono-wrap.md).
 
 #### Draft a hoodie manually
 
