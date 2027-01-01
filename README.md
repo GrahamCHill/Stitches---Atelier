@@ -20,8 +20,6 @@ In **Preset blocks**, choose **Hoodie**, select the avatar and click **Draft for
 
 [Follow the recording](tutorials/08-live-cut.md) · [Pair custom seams](tutorials/09-seams.md) · [Draw from scratch](tutorials/04-patterns.md) · [Sew a hoodie from eight planes](tutorials/12-stitch-planes.md#sew-an-eight-panel-hoodie-from-scratch) · [Watch the GIF](docs/media/hoodie-planes.gif)
 
-**Studio example** · [Canvas overshirt, trousers and trainers](docs/media/veloce.jpg) · [Editable Blender scene generator](blender/examples/veloce.py) (static design)
-
 **Try a diagonal wrap.** [Walk and run with a tensioned obi](docs/media/kimono-motion.gif) · [Draft the four panels](docs/media/kimono-wrap.gif) · [Sculpt, walk and run](docs/media/kimono-physics.gif) · [Sculpt the live kimono](tutorials/13-kimono-wrap.md#sculpt-the-live-garment)
 
 <details>
@@ -36,6 +34,12 @@ In **Preset blocks**, choose **Hoodie**, select the avatar and click **Draft for
 ![Fitting and detailing a jacket in Blender](docs/media/blender-character.gif)
 
 </details>
+
+## Studio render
+
+[![Teal canvas overshirt and tailored trousers with close-ups of the corduroy collar and leather trainers](docs/media/veloce.jpg)](docs/media/veloce.jpg)
+
+[View full resolution](docs/media/veloce.jpg) · [Generate the editable static scene in Blender](blender/examples/veloce.py)
 
 ## Details and movement
 
