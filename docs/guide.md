@@ -88,6 +88,16 @@ Open the 3D Viewport, press **N** and select **Stitches — Atelier**. The workf
 
 ### Live pattern studio
 
+#### Stitch planes
+
+Select flat meshes in Object Mode and choose **Stitch selected planes**. You can also press **N** in the custom pattern view to create a rectangular panel. In **Sew**, click the two facing edges. Press **F** before the second click to reverse pairing. Press **J** once the edges meet, then **Space** to simulate. [Follow the illustrated exercise](../tutorials/12-stitch-planes.md).
+
+Imported pieces use the original world placement and new cloth topology. The studio hides the sources in the current viewport and leaves their render visibility unchanged.
+
+#### Measure interactive performance
+
+Run `blender -b --factory-startup -P blender/examples/benchmark_studio.py` from the repository root. This [six-panel benchmark](../blender/examples/benchmark_studio.py) reports medians over 12 iterations after two warmups. The edit measurement includes triangulation, constraint generation and solver setup. The step measurement includes self-contact and excludes an avatar, the Blender viewport and drawing. These timings do not measure rendered FPS.
+
 #### Fit a live block
 
 In Object Mode, choose the rest-pose mesh under **Fit a live block → Avatar** and click **Hoodie**, **Jacket**, **Cargo trousers** or **Dress**. Use a metre-scale character facing negative Y with separated arms and legs. Starting a block creates a new patterned garment, settles it against the avatar and joins the seams. Initial fitting can take several seconds.
@@ -119,6 +129,8 @@ blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_live_wal
 ```
 
 #### Draft a hoodie manually
+
+For separate sleeve panels, [watch an eight-plane hoodie come together](media/hoodie-planes.gif) and [follow the seam order and playback benchmark](../tutorials/12-stitch-planes.md#sew-an-eight-panel-hoodie-from-scratch).
 
 [![Draw and sew a four-piece hoodie, paint the shoulders and hood, and run the live simulation on a walking character](media/blender-hoodie.gif)](media/blender-hoodie.gif)
 

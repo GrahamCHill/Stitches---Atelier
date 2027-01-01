@@ -30,3 +30,5 @@ frames/
 /godot/playback/outfits/*.fbx
 /godot/live/results.json
 .godot/
+/blender/stitch/pattern_preview.dll
+/blender/stitch/pattern_preview.so

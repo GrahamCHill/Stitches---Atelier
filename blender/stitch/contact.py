@@ -26,15 +26,63 @@ def check_folds(lines):
 
 
 class Body:
-    def __init__(self,ctx,body):
+    def __init__(self,ctx,body,previous=None):
         obj = body.evaluated_get(ctx.evaluated_depsgraph_get())
-        self.points = [obj.matrix_world @ v.co for v in obj.data.vertices]
-        self.faces = [tuple(f.vertices) for f in obj.data.polygons]
-        self.tree = BVHTree.FromPolygons(self.points,self.faces)
-        src = body.data
-        if len(src.vertices)!=len(self.points) or len(src.polygons)!=len(self.faces):
-            src = obj.data
-        self.tri_tree = BVHTree.FromPolygons(self.points,[tuple(t.vertices) for t in src.loop_triangles],all_triangles=True)
+        mesh = obj.data
+        co = np.empty((len(mesh.vertices),3),dtype='f')
+        mesh.vertices.foreach_get("co",co.ravel())
+        mat = np.asarray(obj.matrix_world)
+        self.xyz = co @ mat[:3,:3].T + mat[:3,3]
+        self._points=self._tree=self._tri_tree=None
+        # Armature deformation cannot change triangle connectivity. Reuse
+        # indices only for the same source mesh and a deform-only stack.
+        self.source=body.data.as_pointer()
+        self.rigid_topology=(len(mesh.loops)==3*len(mesh.polygons) and
+            all(m.type=='ARMATURE' for m in body.modifiers))
+        if (previous and self.rigid_topology and previous.rigid_topology and
+                previous.source==self.source and len(previous.xyz)==len(self.xyz) and
+                len(previous.faces)==len(mesh.polygons)):
+            self.faces,self.tris,self.topology=previous.faces,previous.tris,previous.topology
+            return
+        indices=np.empty(len(mesh.loops),dtype=np.int32)
+        # MeshLoop.vertex_index is an RNA accessor per corner. Read the
+        # contiguous backing attribute directly on evaluated character meshes.
+        corners=mesh.attributes.get(".corner_vert")
+        if corners and len(corners.data)==len(indices):
+            corners.data.foreach_get("value",indices)
+        else:
+            mesh.loops.foreach_get("vertex_index",indices)
+        starts=np.empty(len(mesh.polygons),dtype=np.int32)
+        if len(indices)==3*len(starts):
+            starts[:]=np.arange(0,len(indices),3,dtype=np.int32)
+        else:
+            mesh.polygons.foreach_get("loop_start",starts)
+        self.topology=(indices,starts)
+        if previous and all(np.array_equal(a,b) for a,b in zip(self.topology,previous.topology)):
+            self.faces=previous.faces
+        else:
+            self.faces=[tuple(f.vertices) for f in mesh.polygons]
+        if len(indices)==3*len(starts):
+            self.tris=indices.reshape(-1,3)
+        else:
+            self.tris=np.empty((len(mesh.loop_triangles),3),dtype=np.int32)
+            mesh.loop_triangles.foreach_get("vertices",self.tris.ravel())
+
+    @property
+    def points(self):
+        if self._points is None:self._points=list(map(Vector,self.xyz))
+        return self._points
+
+    @property
+    def tree(self):
+        if self._tree is None:self._tree=BVHTree.FromPolygons(self.points,self.faces)
+        return self._tree
+
+    @property
+    def tri_tree(self):
+        if self._tri_tree is None:
+            self._tri_tree=BVHTree.FromPolygons(self.points,self.tris.tolist(),all_triangles=True)
+        return self._tri_tree
 
     def find_nearest(self,*args):
         return self.tree.find_nearest(*args)
@@ -77,7 +125,7 @@ class Body:
         return np.array([self.faces[i][:3] for i in indices])
 
     def frames(self,indices):
-        a,b,c = np.asarray(self.points)[indices].transpose(1,0,2)
+        a,b,c = self.xyz[indices].transpose(1,0,2)
         def unit(v):
             return v/np.maximum(np.linalg.norm(v,axis=1,keepdims=True),1e-9)
         u = unit(b-a)

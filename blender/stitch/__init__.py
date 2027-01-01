@@ -438,6 +438,7 @@ class STITCH_PT_sidebar(bpy.types.Panel):
         row.operator('stitch.interior',text='Cushion').kind='CUSHION'
         row.operator('stitch.interior',text='Throw').kind='THROW'
         ui.operator('stitch.studio',icon='MOD_CLOTH').block='FREE'
+        ui.operator('stitch.studio',text='Stitch selected planes',icon='MESH_PLANE').block='PLANES'
         box=ui.box()
         box.label(text="Fit a live block")
         box.prop(s,"jacket_front")

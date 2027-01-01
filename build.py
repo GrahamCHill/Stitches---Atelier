@@ -4,6 +4,7 @@ import argparse
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 import zipfile
@@ -42,7 +43,8 @@ with tempfile.TemporaryDirectory() as tmp:
     version = tomllib.loads(manifest.read_text(encoding="utf-8"))["version"]
     if target in ("all", "blender"):
         src = work / "extension"
-        shutil.copytree(repo / "blender/stitch", src, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(repo / "blender/stitch", src, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "pattern_preview.dll", "pattern_preview.so"))
+        run(sys.executable, repo / "blender/build_preview.py", src)
         shutil.copy(repo / "LICENSE", src)
         run(blender, "--command", "extension", "build", "--source-dir", src)
         addon = work / f"stitch_studio-{version}.zip"

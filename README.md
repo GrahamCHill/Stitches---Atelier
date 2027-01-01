@@ -18,7 +18,7 @@ In **Preset blocks**, choose **Hoodie**, select the avatar and click **Draft for
 
 [![Blender recording of live hood and sleeve edits, sewing and simulation](docs/media/hoodie-live-cut.gif)](docs/media/hoodie-live-cut.gif)
 
-[Follow the recording](tutorials/08-live-cut.md) · [Pair custom seams](tutorials/09-seams.md) · [Draw from scratch](tutorials/04-patterns.md)
+[Follow the recording](tutorials/08-live-cut.md) · [Pair custom seams](tutorials/09-seams.md) · [Draw from scratch](tutorials/04-patterns.md) · [Sew a hoodie from eight planes](tutorials/12-stitch-planes.md#sew-an-eight-panel-hoodie-from-scratch) · [Watch the GIF](docs/media/hoodie-planes.gif)
 
 <details>
 <summary>Watch the dress and jacket workflows</summary>

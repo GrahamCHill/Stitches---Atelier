@@ -210,4 +210,87 @@ dress[:,0] += 2
 belt.shape_hips(dress,body+[2,0,0])
 assert np.allclose(dress[[0,3],0],[2.19,2.31])
 assert np.all((abs(dress[1:3,0]-2)>.19)&(abs(dress[1:3,0]-2)<.20))
+# Import real, transformed Blender planes, reuse unchanged islands, and weld.
+from stitch.plane_import import design
+from mathutils import Matrix
+import math
+sources=[]
+for k in range(2):
+    bpy.ops.mesh.primitive_plane_add(size=.3)
+    plane=ctx.object
+    plane.matrix_world=(Matrix.Translation((.33*k,0,1.2))
+                        @ Matrix.Rotation(math.pi/2,4,'X'))
+    if not k:
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.subdivide(number_cuts=2)
+        bpy.ops.object.mode_set(mode='OBJECT')
+    sources.append(plane)
+ctx.view_layer.update()
+origin,sheets=design(sources,.02)
+assert [len(p['points']) for p in sheets['pieces']]==[4,4]
+cache={}
+raw=build(sheets,.02,cache=cache)
+world=np.asarray(raw[0])+np.array(origin)
+print('Imported plane bounds',world.min(axis=0),world.max(axis=0),flush=True)
+assert np.max(np.abs(world[:,1]))<1e-5
+assert np.allclose(world.min(axis=0),[-.15,0,1.05],atol=1e-6,rtol=0)
+assert np.allclose(world.max(axis=0),[.48,0,1.35],atol=1e-6,rtol=0)
+def vertical(slot,sign):
+    pts=sheets['pieces'][slot]['points']
+    return [slot,max(range(len(pts)),key=lambda i:sign*(pts[i][0]+pts[(i+1)%len(pts)][0]))]
+sheets['seams']=[[vertical(0,1),vertical(1,-1),True]]
+old=[cache[i][1] for i in range(2)]
+g=build(sheets,.02,cache=cache)
+assert g==build(sheets,.02) and all(cache[i][1] is old[i] for i in range(2))
+assert len(g[-1])==16
+assert all(abs(g[0][a][2]-g[0][b][2])<1e-5 for a,b in g[-1])
+joined=Weld(len(g[0]),g[-1],g[1])
+assert len(joined.reduce(np.asarray(g[0])))==len(g[0])-16
+sheets['pieces'][0]['points'][0][0]-=.07
+assert build(sheets,.02,cache=cache)==build(sheets,.02)
+assert cache[0][1] is not old[0] and cache[1][1] is old[1]
+assert build(sheets,.031,cache=cache)==build(sheets,.031)
+assert cache[1][1] is not old[1]
+bpy.ops.mesh.primitive_cube_add(size=.15)
+try:
+    design([ctx.object],.02)
+except ValueError:
+    pass
+else:
+    raise AssertionError('A solid is not a planar sheet')
+print('Custom plane seams and panel cache passed')
+# Deliberately overlap two disconnected sheets within the 5 mm shell.
+from stitch.preview import lib
+if any((Path(__file__).resolve().parents[1]/'stitch').glob('pattern_preview.*')):
+    assert lib, "Packaged preview library failed to load"
+if lib:
+    avatar=ctx.object
+    avatar.location=(0,0,-10)
+    ctx.view_layer.update()
+    collider=Body(ctx,avatar)
+    pts=[(0,0,0),(1,0,0),(0,1,0),(.1,.1,.001),(.2,.1,.001),(.1,.2,.001)]
+    sheets=(pts,[(0,1,2),(3,4,5)],[],[(0,1,.95),(3,4,.95)],[],[])
+    reference=Cloth(sheets,collider,(0,0,0))
+    fast=Cloth(sheets,collider,(0,0,0))
+    fast.live_preview=True
+    fast.advance()
+    reference.advance()
+    assert fast.accelerated and np.allclose(fast.x,reference.x,atol=1e-7)
+    assert fast.x[3,2]-fast.x[0,2]>.001
+    fast.advance((0,(0,0,0)))
+    assert not fast.accelerated
+    # Exercise parallel contact, seam reduction and a moving collision mesh.
+    fast=Cloth(g,collider,(0,0,0))
+    fast.live_preview=True
+    fast.weld=joined
+    fast.weld.project(fast.x)
+    fast.old=fast.x.copy()
+    fast.advance()
+    avatar.location.x+=.01
+    ctx.view_layer.update()
+    fast.follow(Body(ctx,avatar,collider))
+    fast.advance()
+    assert fast.accelerated and np.isfinite(fast.x).all()
+    assert all(np.array_equal(fast.x[i],fast.x[j]) for i,j in fast.links)
+    print('Native preview contact and animated seams passed')
 print("Live pattern solver passed")

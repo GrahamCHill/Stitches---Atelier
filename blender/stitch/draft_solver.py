@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pattern geometry and interactive position-based cloth preview."""
 import math
+import json
 import numpy as np
 from mathutils import Vector
 from mathutils.kdtree import KDTree
@@ -18,60 +19,86 @@ def curve(piece, i):
     return [a.lerp(c,k/10).lerp(c.lerp(b,k/10),k/10) for k in range(11)]
 
 
-def build(data, step, panel_ids=None):
+def _panel(p,step,slot,rows):
+    points,faces,uv,runs,folds,stiffness=[],[],[],{},[],[]
+    check_folds(p["lines"])
+    paths = [curve(p,i) for i in range(len(p["points"]))]
+    poly = [v for path in paths for v in path[:-1]]
+    coords,tris,low,span = cloth_grid(poly,step)
+    side = 1 if slot%2 else -1
+    side_plane = p.get("side_plane",False)
+    dx,dz = p.get("offset",(0,0))
+    if 'basis' in p:
+        origin,x_axis,y_axis=map(Vector,p['basis'])
+        origin+=x_axis.cross(y_axis)*p['depth']
+    for v in coords:
+        u,h = v.x+dx,v.y+dz
+        if 'basis' in p:
+            points.append(tuple(origin+x_axis*u+y_axis*h))
+            continue
+        points.append((side*p["depth"],u,h) if side_plane else (u,side*p["depth"],h))
+    uv.extend((((v.x-low.x)*.94/span+slot%2)/2,
+               ((v.y-low.y)*.94/span+slot//2)/rows) for v in coords)
+    faces.extend(tuple(i for i in (f[::-1] if (side>0)!=side_plane and "basis" not in p else f)) for f in tris)
+    angle = math.radians(p["angle"])
+    axis = Vector((math.sin(angle),math.cos(angle)))
+    edges = {tuple(sorted((a,b))) for f in tris for a,b in zip(f,f[1:]+f[:1])}
+    for a,b in sorted(edges):
+        w = (coords[a]-coords[b]).normalized().dot(axis)**2
+        stiffness.append((a,b,w*p["warp"]+(1-w)*p["weft"]))
+    tree = KDTree(len(coords))
+    for j,v in enumerate(coords):
+        tree.insert((v.x,v.y,0),j)
+    tree.balance()
+    def nearest(v):
+        return tree.find((v.x,v.y,0))[1]
+    for i,path in enumerate(paths):
+        run = []
+        for a,b in zip(path,path[1:]):
+            n = max(1,round((a-b).length/step))
+            run.extend(nearest(a.lerp(b,k/n)) for k in range(n))
+        runs[i] = run+[nearest(path[-1])]
+    for kind,start,end,width in p["lines"]:
+        a,b = Vector(start),Vector(end)
+        d = b-a
+        normal = Vector((-d.y,d.x)).normalized()
+        count = max(1,round(d.length/step))
+        for j in range(count+1):
+            t = j/count
+            center = a.lerp(b,t)
+            offset = normal*width*(1-t if kind=='Dart' else 1)
+            if kind=='Line':
+                if j:
+                    folds.append((nearest(a.lerp(b,(j-1)/count)),nearest(center),.92))
+            else:
+                l,r = nearest(center-offset),nearest(center+offset)
+                if l!=r:
+                    folds.append((l,r,0.))
+    return points,faces,uv,runs,folds,stiffness
+
+
+def build(data, step, panel_ids=None, cache=None):
     points, faces, uv, runs, folds, stiffness = [], [], [], {}, [], []
+    rows=(len(data["pieces"])+1)//2
     for slot,p in enumerate(data["pieces"]):
-        check_folds(p["lines"])
-        paths = [curve(p,i) for i in range(len(p["points"]))]
-        poly = [v for path in paths for v in path[:-1]]
-        coords,tris,low,span = cloth_grid(poly,step)
-        base = len(points)
-        if panel_ids is not None:
-            panel_ids.extend([slot]*len(coords))
-        side = 1 if slot%2 else -1
-        side_plane = p.get("side_plane",False)
-        dx,dz = p.get("offset",(0,0))
-        for v in coords:
-            u,h = v.x+dx,v.y+dz
-            points.append((side*p["depth"],u,h) if side_plane else (u,side*p["depth"],h))
-        rows = (len(data["pieces"])+1)//2
-        uv.extend((((v.x-low.x)*.94/span+slot%2)/2,
-                   ((v.y-low.y)*.94/span+slot//2)/rows) for v in coords)
-        faces.extend(tuple(base+i for i in (f[::-1] if (side>0)!=side_plane else f)) for f in tris)
-        angle = math.radians(p["angle"])
-        axis = Vector((math.sin(angle),math.cos(angle)))
-        edges = {tuple(sorted((a,b))) for f in tris for a,b in zip(f,f[1:]+f[:1])}
-        for a,b in sorted(edges):
-            w = (coords[a]-coords[b]).normalized().dot(axis)**2
-            stiffness.append((base+a,base+b,w*p["warp"]+(1-w)*p["weft"]))
-        tree = KDTree(len(coords))
-        for j,v in enumerate(coords):
-            tree.insert((v.x,v.y,0),j)
-        tree.balance()
-        def nearest(v):
-            return base+tree.find((v.x,v.y,0))[1]
-        for i,path in enumerate(paths):
-            run = []
-            for a,b in zip(path,path[1:]):
-                n = max(1,round((a-b).length/step))
-                run.extend(nearest(a.lerp(b,k/n)) for k in range(n))
-            runs[slot,i] = run+[nearest(path[-1])]
-        for kind,start,end,width in p["lines"]:
-            a,b = Vector(start),Vector(end)
-            d = b-a
-            normal = Vector((-d.y,d.x)).normalized()
-            count = max(1,round(d.length/step))
-            for j in range(count+1):
-                t = j/count
-                center = a.lerp(b,t)
-                offset = normal*width*(1-t if kind=='Dart' else 1)
-                if kind=='Line':
-                    if j:
-                        folds.append((nearest(a.lerp(b,(j-1)/count)),nearest(center),.92))
-                else:
-                    l,r = nearest(center-offset),nearest(center+offset)
-                    if l!=r:
-                        folds.append((l,r,0.))
+        # Local indices keep subsequent panels reusable when a cut changes size.
+        if cache is None:
+            geom=_panel(p,step,slot,rows)
+        else:
+            key=(step,rows,json.dumps(p,sort_keys=True))
+            if slot not in cache or cache[slot][0]!=key:
+                cache[slot]=(key,_panel(p,step,slot,rows))
+            geom=cache[slot][1]
+        verts,tris,tex,paths,creases,springs=geom
+        base=len(points)
+        if panel_ids is not None:panel_ids.extend([slot]*len(verts))
+        points.extend(verts)
+        uv.extend(tex)
+        faces.extend((base+a,base+b,base+c) for a,b,c in tris)
+        stiffness.extend((base+a,base+b,k) for a,b,k in springs)
+        folds.extend((base+a,base+b,k) for a,b,k in creases)
+        for i,path in paths.items():
+            runs[slot,i]=[base+j for j in path]
     links = set()
     for left,right,flip in data["seams"]:
         a,b = runs[tuple(left)],runs[tuple(right)]
@@ -106,6 +133,7 @@ class Cloth:
         self.targets = self.x.copy()
         self.binding = None
         self.contact = True
+        self._correction=np.empty_like(self.x)
         # Opposite vertices across interior edges limit hinge collapse.
         opposite = {}
         bend = []
@@ -124,7 +152,7 @@ class Cloth:
             a,b,k,r = map(np.array,zip(*rows))
             rest = np.linalg.norm(self.x[a]-self.x[b],axis=1)*r
             degree = np.bincount(np.r_[a,b],minlength=len(points))
-            self.groups.append((a,b,k,rest,np.maximum(2,degree)[:,None]))
+            self.groups.append((a,b,k,rest,np.maximum(2,degree)[:,None],np.r_[a,b]))
 
     def arrange(self,data,panel_ids):
         """Start each flat sheet outside the avatar along its own depth axis."""
@@ -132,6 +160,8 @@ class Cloth:
             return
         for i,v in enumerate(self.x):
             p = data["pieces"][panel_ids[i]]
+            if 'basis' in p:
+                continue  # Explicit world-space arrangement from selected planes.
             axis = 0 if p.get("side_plane") else 1
             direction = Vector((0.,0.,0.))
             direction[axis] = 1 if v[axis]>0 else -1
@@ -144,7 +174,7 @@ class Cloth:
         self.targets = self.x.copy()
 
     def follow(self,body):
-        if self.collider and self.collider.faces == body.faces and len(self.collider.points)==len(body.points):
+        if self.collider and self.collider.faces == body.faces and len(self.collider.xyz)==len(body.xyz):
             if self.binding is None:
                 self.binding = self.collider.bind(self.x,self.origin)
             a,old = self.collider.frames(self.binding)
@@ -168,15 +198,26 @@ class Cloth:
         self.old = x.copy()
         x += velocity
         x[:,2] -= .00065
+        self.accelerated=False
+        if (getattr(self,'live_preview',False) and self.contact and self.collider and
+                grab is None and not hasattr(self,'skirt') and not hasattr(self,'zip') and
+                self.groups and self.faces and x.flags.c_contiguous and x.dtype==np.float64):
+            from .preview import Preview,lib
+            if lib:
+                if not hasattr(self,'preview'):self.preview=Preview(self)
+                self.preview.solve(self)
+                self.accelerated=True
+                return x
         for iteration in range(12):
-            for a,b,k,rest,degree in self.groups:
-                d = x[b]-x[a]
+            for a,b,k,rest,degree,indices in self.groups:
+                d = x.take(b,axis=0)-x.take(a,axis=0)
                 length = np.maximum(np.linalg.norm(d,axis=1),1e-9)
                 delta = d*(k*np.clip(length-rest,-.012,.012)/length)[:,None]
-                correction = np.zeros_like(x)
-                np.add.at(correction,a,delta)
-                np.add.at(correction,b,-delta)
-                x += correction/degree
+                # Accumulate repeated endpoints in native code in the same order.
+                both=np.concatenate((delta,-delta))
+                for axis in range(3):
+                    self._correction[:,axis]=np.bincount(indices,weights=both[:,axis],minlength=len(x))
+                x += self._correction/degree
             if grab:
                 i,target = grab
                 x[i] += np.clip(np.asarray(target)-x[i],-.025,.025)

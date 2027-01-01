@@ -15,3 +15,4 @@ Install the [Blender extension](../README.md#start-in-blender), open the 3D View
 | Advanced | [09 · Custom seams](09-seams.md) | A jacket with a partially joined front |
 | Beginner | [10 · Curtains](10-curtains.md) | A pleated panel with pinned supports |
 | Intermediate | [11 · Cushions and throws](11-cushions.md) | A closed pressure shell and a loose seat covering |
+| Beginner | [12 · Stitch planes](12-stitch-planes.md) | Two planar meshes joined in the custom view |

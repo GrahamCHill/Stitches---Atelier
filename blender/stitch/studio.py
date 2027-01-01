@@ -2,6 +2,7 @@
 """Split drafting canvas and native 3D viewport."""
 import json
 import math
+import time
 import bpy
 import blf
 import gpu
@@ -23,6 +24,7 @@ class STITCH_OT_studio(bpy.types.Operator):
     bl_options = {'UNDO','BLOCKING'}
     block: bpy.props.EnumProperty(name="Live block",default="FREE",items=[
         ("FREE","Freeform","Open or draw a pattern"),
+        ("PLANES","Stitch selected planes","Copy flat meshes into the custom pattern view"),
         ("HOODIE","Hoodie","Hood and sleeves"),
         ("JACKET","Jacket","Closed jacket with printed trim"),
         ("CARGO","Cargo trousers","Tapered trousers with load-bearing pouches"),
@@ -38,7 +40,18 @@ class STITCH_OT_studio(bpy.types.Operator):
                       self.rv.view_location.copy(),self.rv.view_rotation.copy(),
                       self.rv.view_distance,self.rv.view_perspective,sp.shading.color_type)
         body = ctx.scene.stitch.body
-        if self.block!="FREE" and (not body or body.type!="MESH"):
+        self.panel_cache={}
+        self.overlay_cache=None
+        imported=None
+        if self.block=="PLANES":
+            from .plane_import import design
+            sources=[o for o in ctx.selected_objects if o.type=='MESH' and o!=body]
+            try:
+                center,imported=design(sources,ctx.scene.stitch.spacing/1000)
+            except ValueError as error:
+                self.report({'ERROR'},str(error))
+                return {'CANCELLED'}
+        if self.block not in {"FREE","PLANES"} and (not body or body.type!="MESH"):
             self.report({'ERROR'},"Set an avatar mesh before fitting a live block")
             return {'CANCELLED'}
         self.control=None
@@ -61,6 +74,7 @@ class STITCH_OT_studio(bpy.types.Operator):
                          and abs(v.x-origin.x)<.08*(high-low)]
                 if torso:
                     origin.y = (min(torso)+max(torso))/2
+            if imported:origin=center
             self.obj = create(ctx,"Atelier | Live pattern",[],[],origin)
             mat = bpy.data.materials.new("Atelier | Ocean twill")
             mat.diffuse_color = (.035,.34,.32,1)
@@ -70,7 +84,9 @@ class STITCH_OT_studio(bpy.types.Operator):
             self.report({'ERROR'},"Live pieces need their original orientation and scale")
             return {'CANCELLED'}
         self.data = json.loads(self.obj["atelier_design"])
-        if self.block!="FREE":
+        if imported:
+            self.data=imported
+        elif self.block!="FREE":
             from .live_blocks import draft
             from .block_finish import PALETTE
             self.data=draft(self.block,round(high-low,5))
@@ -96,6 +112,14 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.rv.view_perspective = 'ORTHO'
         self.rv.view_rotation = Quaternion((1,0,0),math.pi/2)
         self.rv.view_distance = 1.68
+        if 'plane_extent' in self.data:
+            from mathutils import Matrix
+            self.zoom=min(1.,.26/self.data['plane_span'])
+            self.rv.view_distance=max(.1,3.4*self.data['plane_extent'])
+            _,x,y=map(Vector,self.data['pieces'][0]['basis'])
+            self.rv.view_rotation=Matrix((x,y,x.cross(y))).transposed().to_quaternion()
+            self.tool='Sew'
+            self.note="Pick two edges   /   F flips pairing   /   X unpicks"
         self.center()
         if self.data["pieces"]:
             try:
@@ -112,11 +136,18 @@ class STITCH_OT_studio(bpy.types.Operator):
                     self.rv.view_location.z=self.obj.location.z-.205*1.81*self.step/.027
                     self.note="A animates   /   R opens the cut   /   L refits"
             except ValueError as exc:
+                if imported:
+                    bpy.data.objects.remove(self.obj,do_unlink=True)
+                    for o in sources:o.select_set(True)
+                    ctx.view_layer.objects.active=sources[0]
                 self.restore()
                 self.report({'ERROR'},str(exc))
                 return {'CANCELLED'}
+        if imported:
+            for o in sources:o.hide_set(True)
         self.handle = bpy.types.SpaceView3D.draw_handler_add(self.paint,(),'WINDOW','POST_PIXEL')
-        self.timer = ctx.window_manager.event_timer_add(.033,window=ctx.window)
+        self.next_tick=0.
+        self.timer = ctx.window_manager.event_timer_add(1/120,window=ctx.window)
         ctx.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
@@ -162,23 +193,27 @@ class STITCH_OT_studio(bpy.types.Operator):
             if child.get("atelier_load"):
                 bpy.data.objects.remove(child,do_unlink=True)
         self.play = self.animate = self.stepping = False
+        self.overlay_cache=None
         self.control=None
         panel_ids = []
-        geom = build(self.data,self.step,panel_ids)
+        geom = build(self.data,self.step,panel_ids,cache=self.panel_cache)
         mesh = self.obj.data
         mesh.clear_geometry()
         mesh.from_pydata(geom[0],geom[-1],geom[1])
         mesh.update()
         uv = mesh.uv_layers.new()
-        for loop in mesh.loops:
-            uv.data[loop.index].uv = geom[2][loop.vertex_index]
-        for f in mesh.polygons:
-            f.use_smooth = True
+        if mesh.loops:
+            import numpy as np
+            indices=np.empty(len(mesh.loops),dtype=np.int32)
+            mesh.loops.foreach_get('vertex_index',indices)
+            uv.data.foreach_set('uv',np.asarray(geom[2],dtype='f')[indices].ravel())
+            mesh.polygons.foreach_set('use_smooth',np.ones(len(mesh.polygons),dtype=bool))
         self.sim = Cloth(geom,self.tree,self.obj.location) if geom[0] else None
         self.grab = None
         if self.sim:
             import hashlib
             signature = hashlib.sha256(self.sim.x.tobytes()).hexdigest()
+            self.sim.live_preview=not self.data.get("cut")
             self.sim.arrange(self.data,panel_ids)
             self.obj.data.vertices.foreach_set("co",self.sim.x.astype("f").ravel())
             mesh.update()
@@ -199,6 +234,8 @@ class STITCH_OT_studio(bpy.types.Operator):
     def join_seams(self):
         from .seam_join import Weld
         sim = self.sim
+        if not sim.links:
+            raise ValueError("Choose Sew and pair two edges before joining")
         if sim.weld:
             raise ValueError("Already joined. Reset to edit the flat pieces")
         if any((Vector(sim.x[i])-Vector(sim.x[j])).length>.08 for i,j in sim.links):
@@ -209,9 +246,13 @@ class STITCH_OT_studio(bpy.types.Operator):
     def write_joined(self,weld):
         sim=self.sim
         mesh = self.obj.data
-        uv = [None]*len(sim.x)
-        for loop in mesh.loops:
-            uv[loop.vertex_index] = mesh.uv_layers.active.data[loop.index].uv.copy()
+        import numpy as np
+        vertex=np.empty(len(mesh.loops),dtype=np.int32)
+        coords=np.empty((len(mesh.loops),2),dtype='f')
+        mesh.loops.foreach_get('vertex_index',vertex)
+        mesh.uv_layers.active.data.foreach_get('uv',coords.ravel())
+        uv=np.zeros((len(sim.x),2),dtype='f')
+        uv[vertex]=coords
         sim.weld = weld
         weld.project(sim.x)
         weld.project(sim.old)
@@ -223,10 +264,10 @@ class STITCH_OT_studio(bpy.types.Operator):
             mesh.from_pydata(x.tolist(),[],weld.faces)
         mesh.update()
         layer = mesh.uv_layers.new()
-        for i,k in enumerate(weld.corners):
-            layer.data[i].uv = uv[k]
-        for f in mesh.polygons:
-            f.use_smooth = True
+        coords=np.zeros((len(mesh.loops),2),dtype='f')
+        coords[:len(weld.corners)]=uv[weld.corners]
+        layer.data.foreach_set('uv',coords.ravel())
+        mesh.polygons.foreach_set('use_smooth',np.ones(len(mesh.polygons),dtype=bool))
         if hasattr(sim,"trim"):
             from .attachments import assign_trim
             assign_trim(mesh,len(weld.faces),sim.cut)
@@ -236,7 +277,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         x = self.sim.x
         if self.sim.weld:
             x = self.sim.weld.reduce(x)
-            if self.tree:
+            if self.tree and not getattr(self.sim,"accelerated",False):
                 from .surface_check import correct
                 if hasattr(self.sim,"crown"):
                     from .hood_shape import round_crown
@@ -279,15 +320,20 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.stepping = True
         if self.animate:
             if ctx.scene.frame_current>=ctx.scene.frame_end:
-                self.animate = False
+                self.animate = self.play = False
+                self.note="End of timeline"
+                return
             else:
                 ctx.scene.frame_set(ctx.scene.frame_current+1)
         self.read_control()
         if self.body and self.frame!=ctx.scene.frame_current:
-            self.tree = Body(ctx,self.body)
+            self.tree = Body(ctx,self.body,self.tree)
             self.sim.follow(self.tree)
             self.frame = ctx.scene.frame_current
-            self.sim.advance(self.grab)
+            # One 60 Hz step per high-rate animation frame. Low-rate
+            # timelines retain the second settling step.
+            if not self.sim.live_preview or ctx.scene.render.fps/ctx.scene.render.fps_base<59:
+                self.sim.advance(self.grab)
         self.sim.advance(self.grab)
         rate = ctx.scene.render
         self.update_surface(min(.05,rate.fps_base/rate.fps) if self.animate else .033)
@@ -336,33 +382,62 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.row_h = (h-230)/rows
         self.scale = min(w*.78,self.row_h/.85)*self.zoom
         shader = gpu.shader.from_builtin('UNIFORM_COLOR')
-        def draw(pts,c,fill=False):
-            if len(pts)<2:
-                return
+        # Playback changes the mesh every tick, but not the pattern board.
+        # Keep GPU batches local to the modal view and drop them on edits.
+        cacheable=(self.play and self.tool in TOOLS and not self.pending and
+                   self.first is None and not self.control)
+        key=(w,h,self.tool,self.slot,self.zoom,self.note,self.mirror)
+        def submit(batch,color):
             shader.bind()
-            shader.uniform_float('color',c)
-            batch_for_shader(shader,'TRI_FAN' if fill else 'LINE_STRIP',
-                             {"pos":[(*v,0) for v in pts]}).draw(shader)
-        def box(x,y,a,b,c):
-            draw([(x,y),(x+a,y),(x+a,y+b),(x,y+b)],c,True)
-        def label(x,y,text,c=WHITE,size=13):
+            shader.uniform_float('color',color)
+            batch.draw(shader)
+        def draw_text(x,y,message,c,size):
             blf.size(0,size)
             blf.color(0,*c)
             blf.position(0,x,y,0)
-            blf.draw(0,text)
+            blf.draw(0,message)
+        if cacheable and self.overlay_cache and self.overlay_cache[0]==key:
+            for command in self.overlay_cache[1]:
+                if len(command)==2:submit(*command)
+                else:draw_text(*command)
+            return
+        commands=[]
+        def batch(primitive,vertices,c):
+            item=batch_for_shader(shader,primitive,{'pos':vertices})
+            if cacheable:commands.append((item,c))
+            submit(item,c)
+        def draw(pts,c,fill=False):
+            if len(pts)<2:
+                return
+            batch('TRI_FAN' if fill else 'LINE_STRIP',[(*v,0) for v in pts],c)
+        def box(x,y,a,b,c):
+            draw([(x,y),(x+a,y),(x+a,y+b),(x,y+b)],c,True)
+        def label(x,y,text,c=WHITE,size=13):
+            if cacheable:commands.append((x,y,text,c,size))
+            draw_text(x,y,text,c,size)
         bg = (.014,.027,.041,1)
         box(0,0,w,h,bg)
+        # Batch the drafting grid by colour instead of submitting one draw
+        # call per line, especially important with several rows of panels.
+        lines={}
+        def grid_line(a,b,color):
+            lines.setdefault(color,[]).extend([(*a,0),(*b,0)])
         for s in range(count):
             cx,cy = self.project((0,0),s)
             for i in range(-40,41):
                 y = cy+i*.05*self.scale
                 if abs(y-cy)<self.row_h*.46:
-                    box(cx-w*.225,y,w*.45,1,(.04,.065,.085,1))
+                    grid_line((cx-w*.225,y),(cx+w*.225,y),(.04,.065,.085,1))
                 if abs(i*.05*self.scale)<w*.225:
-                    box(cx+i*.05*self.scale,cy-self.row_h*.46,1,self.row_h*.92,(.07,.1,.12,1) if not i else (.04,.065,.085,1))
+                    x=cx+i*.05*self.scale
+                    grid_line((x,cy-self.row_h*.46),(x,cy+self.row_h*.46),(.07,.1,.12,1) if not i else (.04,.065,.085,1))
+        for color,vertices in lines.items():
+            batch('LINES',vertices,color)
+        for s in range(count):
+            cx,cy=self.project((0,0),s)
             title = "NEW" if s>=len(self.data["pieces"]) else ("SIDE" if self.data["pieces"][s].get("side_plane") else "FLAT")
             label(cx-32,cy+self.row_h*.43,f"{s+1:02}   {title}",COLORS[0] if self.slot==s else MUTED)
-        label(14,105,"P Pin    C Ease    B Raise    T Stamp    J Join    A Animate    V Side    +/- Zoom",MUTED,12)
+        label(14,105,"N Plane   P Pin   C Ease   B Raise   T Stamp   A Animate   V Side   +/- Zoom",MUTED,12)
         box(0,h-78,w,78,bg)
         label(16,h-29,"ATELIER    /    PATTERN",WHITE,16)
         label(w-171,h-28,"M   Mirror "+("ON" if self.mirror else "off")+"    •    5 cm",COLORS[0])
@@ -380,9 +455,12 @@ class STITCH_OT_studio(bpy.types.Operator):
             if self.mouse.x>w:
                 radius = self.radius*self.region.width/self.rv.view_distance/2
                 draw([self.mouse+Vector((math.cos(t*math.pi/20),math.sin(t*math.pi/20)))*radius for t in range(41)],WHITE)
+        strokes={}
         def stroke(key):
             s,i = key
-            return [self.project(v,s) for v in curve(self.data["pieces"][s],i)]
+            if (s,i) not in strokes:
+                strokes[s,i]=[self.project(v,s) for v in curve(self.data["pieces"][s],i)]
+            return strokes[s,i]
         for s,p in enumerate(self.data["pieces"]):
             for i in range(len(p["points"])):
                 path = stroke((s,i))
@@ -408,7 +486,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         def pair(a,b,flip,color):
             left,right = stroke(a),stroke(b)
             if flip:
-                right.reverse()
+                right=right[::-1]
             draw(left,color)
             draw(right,color)
             for j in range(5):
@@ -445,6 +523,8 @@ class STITCH_OT_studio(bpy.types.Operator):
             label(w+23,h-81,f"{self.control}   {self.obj[self.control]:.0%}    ← / →     K key",WHITE)
         label(w+25,h-37,"3D    /    "+("LIVE CLOTH" if self.play or self.animate or getattr(self,"stepping",False) else "ARRANGEMENT"),COLORS[0])
 
+        self.overlay_cache=(key,commands) if cacheable else None
+
     def nearest(self):
         best,key = float("inf"),None
         for s,p in enumerate(self.data["pieces"]):
@@ -463,17 +543,39 @@ class STITCH_OT_studio(bpy.types.Operator):
             return path[0],path[-1]
         a,b = ends(self.first)
         c,d = ends(key)
-        return ((a-b).dot(c-d)<0)!=self.flip
+        def direction(pair,vector):
+            basis=self.data['pieces'][pair[0]].get('basis')
+            if basis:
+                return Vector(basis[1])*vector.x+Vector(basis[2])*vector.y
+            return Vector((vector.x,0,vector.y))
+        return (direction(self.first,a-b).dot(direction(key,c-d))<0)!=self.flip
 
-    def finish_piece(self):
+    def finish_piece(self,plane=False):
         pts = self.pending[:]
         if self.mirror:
             pts += [[-x,y] for x,y in reversed(pts) if abs(x)>.002]
         if len(pts)<3:
             raise ValueError("Draw at least three corners")
         self.save()
-        self.data["pieces"].append(dict(points=pts,handles={},lines=[],depth=.19,
-                                       angle=0,warp=.96,weft=.72))
+        piece=dict(points=pts,handles={},lines=[],depth=.19,angle=0,warp=.96,weft=.72)
+        if plane and not self.data['pieces']:
+            piece.update(basis=[[0,0,0],[1,0,0],[0,0,1]],depth=0.)
+        elif self.data['pieces'] and (plane or 'basis' in self.data['pieces'][-1]):
+            previous=self.data['pieces'][-1]
+            side=1 if len(self.data['pieces'])%2==0 else -1
+            if 'basis' in previous:
+                origin,x,y=map(Vector,previous['basis'])
+                depth=previous['depth']
+            else:
+                origin=Vector()
+                x=Vector((0,1,0)) if previous.get('side_plane') else Vector((1,0,0))
+                y=Vector((0,0,1))
+                depth=side*previous['depth']*(1 if previous.get('side_plane') else -1)
+            dx,dz=previous.get('offset',(0,0))
+            shift=max(v[0] for v in previous['points'])-min(v[0] for v in pts)+.025
+            origin+=x*(dx+shift)+y*dz
+            piece.update(basis=[list(origin),list(x),list(y)],depth=depth)
+        self.data["pieces"].append(piece)
         self.rebuild()
         self.pending = []
         self.slot = len(self.data["pieces"])-1
@@ -521,6 +623,10 @@ class STITCH_OT_studio(bpy.types.Operator):
             if self.first is None:
                 self.first = key
             elif key!=self.first:
+                if any(self.first in seam[:2] or key in seam[:2] for seam in self.data["seams"]):
+                    self.note="Edge already sewn   /   Hover and press X to unpick"
+                    self.first=None
+                    return
                 self.save()
                 self.data["seams"].append([self.first,key,self.direction(key)])
                 self.first = None
@@ -573,12 +679,19 @@ class STITCH_OT_studio(bpy.types.Operator):
             raise
 
     def run(self,ctx,event):
-        self.area.tag_redraw()
         key = event.type
         if key=='TIMER':
             if self.play and self.sim:
+                now=time.perf_counter()
+                if now<self.next_tick:
+                    return {'RUNNING_MODAL'}
+                rate=ctx.scene.render
+                dt=max(1/60,rate.fps_base/rate.fps) if self.animate else 1/60
+                self.next_tick=max(self.next_tick+dt,now+dt*.5)
                 self.advance(ctx)
+                self.area.tag_redraw()
             return {'RUNNING_MODAL'}
+        self.area.tag_redraw()
         if not hasattr(self,'w'):
             return {'RUNNING_MODAL'}
         self.mouse = Vector((event.mouse_x-self.region.x,event.mouse_y-self.region.y))
@@ -653,12 +766,23 @@ class STITCH_OT_studio(bpy.types.Operator):
                 idx = int((self.sim.weld.index==src).argmax()) if self.sim.weld else src
                 self.grab = idx,v.co.copy()
                 self.play = True
+        elif key=='N' and not self.data.get('cut'):
+            self.pending=[[-.18,-.22],[.18,-.22],[.18,.22],[-.18,.22]]
+            self.mirror=False
+            self.first=self.drag=None
+            self.finish_piece(plane=True)
+            self.slot=len(pieces)-1
+            if len(pieces)>1 and 'plane_extent' not in self.data:
+                self.rv.view_distance=max(self.rv.view_distance,1.5*len(pieces))
+                self.center()
+            self.tool='Move'
+            self.note="New plane   /   Choose Sew and pick two edges"
         elif key in {"P","C","B"} and self.sim:
             self.tool = {"P":"Pin","C":"Ease","B":"Raise"}[key]
             self.first = None
             self.note = self.tool+" brush   /   Shift erases   /   [ ] radius"
         elif key in {"MINUS","EQUAL","NUMPAD_PLUS","NUMPAD_MINUS"}:
-            self.zoom = min(4,max(.15,self.zoom*(.8 if "MINUS" in key else 1.25)))
+            self.zoom = min(4,max(.025,self.zoom*(.8 if "MINUS" in key else 1.25)))
         elif key=="L" and self.sim and self.data.get("cut"):
             self.fit_block()
         elif key=="T" and self.sim:
@@ -680,7 +804,11 @@ class STITCH_OT_studio(bpy.types.Operator):
             self.save()
             p = pieces[self.slot]
             if key=="V":
-                p["side_plane"] = not p.get("side_plane",False)
+                if 'basis' in p:
+                    origin,x,y=map(Vector,p['basis'])
+                    p['basis']=[list(origin),list(x.cross(y)),list(y)]
+                else:
+                    p["side_plane"] = not p.get("side_plane",False)
             else:
                 off = p.setdefault("offset",[0.,0.])
                 off[int(key in {"UP_ARROW","DOWN_ARROW"})] += (.1 if event.shift else .01)*(1 if key in {"RIGHT_ARROW","UP_ARROW"} else -1)
@@ -722,6 +850,7 @@ class STITCH_OT_studio(bpy.types.Operator):
             p = pieces[self.slot]
             field,step,low,high = dict(G=('angle',5,-180,180),W=('warp',.05,.05,1),
                                        E=('weft',.05,.05,1),D=('depth',.01,.01,1))[key]
+            if field=='depth' and 'basis' in p:low=-1.
             p[field] = min(high,max(low,p[field]+(-step if event.shift else step)))
             self.rebuild()
         return {'RUNNING_MODAL'}
@@ -731,6 +860,7 @@ class STITCH_OT_studio(bpy.types.Operator):
             return
         bpy.types.SpaceView3D.draw_handler_remove(self.handle,'WINDOW')
         self.handle = None
+        self.overlay_cache=None
         ctx.window_manager.event_timer_remove(self.timer)
         self.restore()
 
