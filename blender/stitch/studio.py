@@ -25,6 +25,7 @@ class STITCH_OT_studio(bpy.types.Operator):
     block: bpy.props.EnumProperty(name="Live block",default="FREE",items=[
         ("FREE","Freeform","Open or draw a pattern"),
         ("PLANES","Stitch selected planes","Copy flat meshes into the custom pattern view"),
+        ("KIMONO","Kimono","Diagonal collar and adjustable obi"),
         ("HOODIE","Hoodie","Hood and sleeves"),
         ("JACKET","Jacket","Closed jacket with printed trim"),
         ("CARGO","Cargo trousers","Tapered trousers with load-bearing pouches"),
@@ -89,12 +90,16 @@ class STITCH_OT_studio(bpy.types.Operator):
         elif self.block!="FREE":
             from .live_blocks import draft
             from .block_finish import PALETTE
-            self.data=draft(self.block,round(high-low,5))
+            if self.block=="KIMONO":
+                from .kimono import draft as wrap_draft
+                self.data=wrap_draft(round(high-low,5))
+            else:
+                self.data=draft(self.block,round(high-low,5))
             self.data["atlas_size"]=int(ctx.scene.stitch.atlas_size)
             if self.block=="JACKET":
                 self.data["front"]=ctx.scene.stitch.jacket_front
             self.obj.name="Atelier | "+self.block.title()
-            self.obj.active_material.diffuse_color=(*PALETTE[self.block],1.)
+            self.obj.active_material.diffuse_color=(*PALETTE.get(self.block,(.045,.112,.214)),1.)
         self.step = self.data.setdefault("spacing",ctx.scene.stitch.spacing/1000)
         if self.data.get("cut"):
             self.zoom=.60 if self.data["cut"]=="CARGO" else .42
@@ -127,9 +132,9 @@ class STITCH_OT_studio(bpy.types.Operator):
                 if self.data.get("cut") and self.tree:
                     from .block_finish import finish
                     self.fit_block()
-                    if self.block!="FREE":
+                    if self.block!="FREE" and self.data["cut"]!="KIMONO":
                         finish(self.obj,self.data)
-                    sp.shading.color_type='TEXTURE'
+                    sp.shading.color_type='MATERIAL' if self.data['cut']=='KIMONO' else 'TEXTURE'
                     self.zoom=.42 if self.block!='CARGO' else .60
                     self.rv.view_distance=2.9
                     self.center()
@@ -157,7 +162,14 @@ class STITCH_OT_studio(bpy.types.Operator):
             raise ValueError("Set an avatar before fitting")
         if self.sim.weld:
             self.rebuild()
-        self.sim,_ = settle(self.data,self.tree,self.obj.location)
+        if self.data['cut']=='KIMONO':
+            from .kimono import fit
+            if "Obi tension" not in self.obj:
+                self.obj["Obi tension"]=1.
+                self.obj.id_properties_ui("Obi tension").update(min=0.,max=1.)
+            self.sim=fit(self.data,self.tree,self.obj.location,float(self.obj["Obi tension"]))
+        else:
+            self.sim,_ = settle(self.data,self.tree,self.obj.location)
         if hasattr(self.sim,"trim"):
             self.control="Zip closed" if self.sim.cut=="JACKET" else "Pocket opening"
             if hasattr(getattr(self.sim,"zip",None),"fastened"):
@@ -258,6 +270,10 @@ class STITCH_OT_studio(bpy.types.Operator):
         weld.project(sim.old)
         mesh.clear_geometry()
         x=weld.reduce(sim.x)
+        if hasattr(sim,"wrap"):
+            sim.wrap.write(self.obj,x,uv)
+            self.note="Obi fitted   /   A animates"
+            return
         if hasattr(sim,"trim"):
             mesh.from_pydata(sim.trim.positions(x).tolist(),[],sim.trim.faces)
         else:
@@ -291,6 +307,8 @@ class STITCH_OT_studio(bpy.types.Operator):
                     self.sim.belt = Waist(x+origin,self.tree.points,origin,self.sim.scale)
                 x = self.sim.belt.apply(x+origin,self.tree.points)-origin
                 x = correct(x,self.sim.weld,self.tree.tri_tree,self.obj.location)
+            if hasattr(self.sim,"wrap"):
+                x=self.sim.wrap.positions(x)
             if hasattr(self.sim,"trim"):
                 if self.sim.cut=="CARGO" and self.tree:
                     from .surface_check import clearance_pass
@@ -332,7 +350,7 @@ class STITCH_OT_studio(bpy.types.Operator):
             self.frame = ctx.scene.frame_current
             # One 60 Hz step per high-rate animation frame. Low-rate
             # timelines retain the second settling step.
-            if not self.sim.live_preview or ctx.scene.render.fps/ctx.scene.render.fps_base<59:
+            if not getattr(self.sim,"live_preview",False) or ctx.scene.render.fps/ctx.scene.render.fps_base<59:
                 self.sim.advance(self.grab)
         self.sim.advance(self.grab)
         rate = ctx.scene.render
@@ -872,3 +890,41 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.area.tag_redraw()
 
 
+
+
+class STITCH_OT_sculpt_copy(bpy.types.Operator):
+    bl_idname="stitch.sculpt_copy"
+    bl_label="Sculpt garment copy"
+    bl_description="Freeze the evaluated mesh in Sculpt Mode and hide the editable source in this view layer"
+    bl_options={'REGISTER','UNDO'}
+
+    @classmethod
+    def poll(cls,ctx):
+        return ctx.mode=='OBJECT' and ctx.object is not None and ctx.object.type=='MESH'
+
+    def execute(self,ctx):
+        source=ctx.object
+        evaluated=source.evaluated_get(ctx.evaluated_depsgraph_get())
+        mesh=bpy.data.meshes.new_from_object(evaluated,preserve_all_data_layers=True,
+                                             depsgraph=ctx.evaluated_depsgraph_get())
+        if not mesh.polygons:
+            bpy.data.meshes.remove(mesh)
+            self.report({'ERROR'},"Select a garment with faces")
+            return {'CANCELLED'}
+        # Preserve authored face sets. Otherwise isolate the collar, braid,
+        # sash and cloth by their material slots for Blender's mask tools.
+        if len(mesh.materials)>1 and ".sculpt_face_set" not in mesh.attributes:
+            import numpy as np
+            groups=np.empty(len(mesh.polygons),dtype=np.int32)
+            mesh.polygons.foreach_get("material_index",groups)
+            mesh.attributes.new(".sculpt_face_set","INT","FACE").data.foreach_set("value",groups+1)
+        obj=bpy.data.objects.new(source.name+" | Sculpt",mesh)
+        ctx.collection.objects.link(obj)
+        obj.matrix_world=evaluated.matrix_world
+        obj["atelier_sculpt_source"]=source.name
+        for o in ctx.selected_objects:o.select_set(False)
+        source.hide_set(True)
+        obj.select_set(True)
+        ctx.view_layer.objects.active=obj
+        bpy.ops.object.mode_set(mode='SCULPT')
+        return {'FINISHED'}

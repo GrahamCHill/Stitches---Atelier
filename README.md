@@ -20,6 +20,8 @@ In **Preset blocks**, choose **Hoodie**, select the avatar and click **Draft for
 
 [Follow the recording](tutorials/08-live-cut.md) · [Pair custom seams](tutorials/09-seams.md) · [Draw from scratch](tutorials/04-patterns.md) · [Sew a hoodie from eight planes](tutorials/12-stitch-planes.md#sew-an-eight-panel-hoodie-from-scratch) · [Watch the GIF](docs/media/hoodie-planes.gif)
 
+**Try a diagonal wrap.** [Walk and run with a tensioned obi](docs/media/kimono-motion.gif) · [Draft the four panels](docs/media/kimono-wrap.gif) · [Fit, sculpt and test a kimono](tutorials/13-kimono-wrap.md)
+
 <details>
 <summary>Watch the dress and jacket workflows</summary>
 

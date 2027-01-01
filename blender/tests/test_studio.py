@@ -293,4 +293,21 @@ if lib:
     assert fast.accelerated and np.isfinite(fast.x).all()
     assert all(np.array_equal(fast.x[i],fast.x[j]) for i,j in fast.links)
     print('Native preview contact and animated seams passed')
+# A closed obi couples moving cloth particles, never fixed targets.
+from stitch.kimono import draft as kimono_draft, grip
+pattern=kimono_draft(1.81)
+panels=[]
+geometry=build(pattern,pattern["spacing"],panels)
+flat=np.asarray(geometry[0])
+for tension in (0.,1.):
+    wrap=Cloth(geometry,None,(0,0,0))
+    grip(wrap,np.asarray(panels),flat,1.,tension)
+    a,b,strength,_,_,_=wrap.groups[-1]
+    assert len(a)>0 and not wrap.pin.any()
+    assert set(np.asarray(panels)[a])=={2} and set(np.asarray(panels)[b])=={0}
+    assert np.allclose(strength,.88*tension)
+    wrap.advance()
+    if tension==0:loose=wrap.x.copy()
+    else:assert not np.allclose(loose,wrap.x)
+print("Kimono tension and unpinned grip passed")
 print("Live pattern solver passed")

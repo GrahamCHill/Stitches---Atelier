@@ -183,6 +183,8 @@ class Cloth:
             def carry(p):
                 return np.einsum('ni,nij->nj',p+np.asarray(self.origin)-a,rotation)+b-np.asarray(self.origin)
             delta = carry(self.x)-self.x
+            if hasattr(self,"wrap"):
+                self.wrap.transport(self,body,delta)
             self.x += delta
             self.old += delta
             self.targets = carry(self.targets)
@@ -198,6 +200,7 @@ class Cloth:
         self.old = x.copy()
         x += velocity
         x[:,2] -= .00065
+        if hasattr(self,"wrap"):self.wrap.friction(self)
         self.accelerated=False
         if (getattr(self,'live_preview',False) and self.contact and self.collider and
                 grab is None and not hasattr(self,'skirt') and not hasattr(self,'zip') and

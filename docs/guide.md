@@ -128,6 +128,10 @@ To repeat the longer motion test from the repository root, run the command below
 blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_live_walk.py -- 0
 ```
 
+#### Fit a kimono and sculpt a copy
+
+Choose **Fit a live block → Kimono + obi** with the avatar in its rest pose. Press **A** to animate. Use **Esc** and **Sculpt garment copy** for a separate static sculpt with face sets. [Follow the fitting lesson and review the motion test](../tutorials/13-kimono-wrap.md).
+
 #### Draft a hoodie manually
 
 For separate sleeve panels, [watch an eight-plane hoodie come together](media/hoodie-planes.gif) and [follow the seam order and playback benchmark](../tutorials/12-stitch-planes.md#sew-an-eight-panel-hoodie-from-scratch).

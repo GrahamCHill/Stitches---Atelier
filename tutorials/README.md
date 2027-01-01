@@ -16,3 +16,4 @@ Install the [Blender extension](../README.md#start-in-blender), open the 3D View
 | Beginner | [10 · Curtains](10-curtains.md) | A pleated panel with pinned supports |
 | Intermediate | [11 · Cushions and throws](11-cushions.md) | A closed pressure shell and a loose seat covering |
 | Beginner | [12 · Stitch planes](12-stitch-planes.md) | Two planar meshes joined in the custom view |
+| Intermediate | [13 · Diagonal kimono wrap](13-kimono-wrap.md) | A folded collar, tensioned obi, motion audit and sculpting workflow |
