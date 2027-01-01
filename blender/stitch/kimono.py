@@ -62,15 +62,33 @@ def fit(data,body,origin,tension):
     sim.live_preview=True
     sim.arrange(data,ids)
     grip(sim,ids,flat,k,tension)
-    for _ in range(50):sim.advance()
+    if data.get('relaxed'):
+        waist=(abs(flat[:,2]+.125)<.057)&(abs(flat[:,0])<.224)
+        influence=np.clip((.125-flat[:,2])/.175,0.,1.)*np.clip((.32-abs(flat[:,0]))/.09,0.,1.)
+    def settle():
+        sim.advance()
+        if data.get("relaxed"):
+            slip=np.median((sim.x[waist,2]/k-flat[waist,2]))
+            dz=np.clip(-.044-slip,-.006,.006)*k*influence
+            sim.x[:,2]+=dz
+            sim.old[:,2]+=dz
+    for _ in range(50):settle()
     sim.weld=Weld(len(ids),sim.links,sim.faces)
     sim.weld.project(sim.x)
     sim.weld.project(sim.old)
-    for _ in range(6):sim.advance()
+    for _ in range(6):settle()
     sim.cut='KIMONO'
     sim.scale=k
+    if data.get("relaxed"):
+        sim.relax_faces=np.asarray(sim.weld.faces)
+        sim.relax_weight=np.clip((flat[:,2]+.015)/.14,0.,1.)
+        for _ in range(7):settle()
+        sim.advance()
     sim.wrap=Wrap(sim,data,flat,ids,tension)
     sim.wrap.bind(sim,flat,ids)
+    # Preserve the fitted cut and wrap reference. Load spreading starts
+    # only once the entire sewn garment has settled.
+    sim.dynamic_relax=bool(data.get("relaxed"))
     return sim
 
 
@@ -167,7 +185,9 @@ class Wrap:
         self.inside=self.tri[panels==0].tolist()
 
         self.hem=np.clip((-flat[:,2]-.19)/.135,0.,1.)*np.clip((.29-abs(flat[:,0]))/.065,0.,1.)
-        self.torso=self.tri[np.max(abs(sim.weld.reduce(flat)[self.tri,0]),axis=1)<.231]
+        # Include the entire side seam under the obi, but leave the sleeves free.
+        extent=.239 if hasattr(sim,"relax_faces") else .231
+        self.torso=self.tri[np.max(abs(sim.weld.reduce(flat)[self.tri,0]),axis=1)<extent]
         self.band=np.flatnonzero(self.weights>.68)
         self.heights=sim.x[self.band,2]/self.k
 

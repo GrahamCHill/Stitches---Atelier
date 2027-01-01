@@ -2,6 +2,8 @@
 
 ## Fit the live kimono without pins
 
+New kimono fits automatically relax tight shoulders. Press **Q** on a settled pattern to apply one relaxation pass before sculpting or painting controls. [Compare the cuts and check the fit](15-pattern-relaxation.md).
+
 [![The same simulated kimono walking and running from the front, side and back](../docs/media/kimono-motion.gif)](../docs/media/kimono-motion.gif)
 
 1. Start on the rest frame of a rigged character in A-pose. In **Stitches — Atelier → Fit a live block**, select the body mesh as **Avatar** and choose **Kimono + obi**. This live pattern is separate from the older wardrobe generator.

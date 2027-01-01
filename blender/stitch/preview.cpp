@@ -350,3 +350,40 @@ API void preview_step(Solver* s,int n,V* x,int nf,Face* faces,int* offsets,int* 
         });
     }
 }
+
+// Sequential strain projection on the welded surface. Retain the original
+// spring lengths, including sculpt edits. Keep slide tangent to close contacts.
+API void preview_stretch(Solver* s,int n,V* x,int edges,Pair* pairs,Constraint* weights,
+    int* weld,double* mobility,double scale,int iterations,double start,double end){
+    vector<V> anchor(x,x+n),normal(n);
+    vector<double> depth(n);
+    s->jobs.run(n,[&](int i){
+        V q,h;
+        if(s->avatar.closest(x[i],.038*scale,q,h)){
+            normal[i]=h;
+            depth[i]=min(.010*scale,max(0.,(x[i]-q).dot(h)-.006*scale));
+        }
+    });
+    for(int k=0;k<iterations;k++){
+        double t=double(k)/iterations;
+        double ratio=1.+start+(end-start)*t*t;
+        double peak=0.;
+        for(int e=0;e<edges;e++){
+            const int j=(k&1)?edges-e-1:e;
+            int a=weld[pairs[j].i],b=weld[pairs[j].j];
+            V d=x[b]-x[a];
+            double limit=weights[j].rest*ratio, d2=d.sq();
+            if(d2<=limit*limit || limit<1e-9)continue;
+            double length=sqrt(d2),err=length-limit;
+            peak=max(peak,err);
+            V corr=d*(.49*err/length);
+            x[a]=x[a]+corr*mobility[a];
+            x[b]=x[b]-corr*mobility[b];
+        }
+        for(int i=0;i<n;i++){
+            const double dist=(x[i]-anchor[i]).dot(normal[i]);
+            if(dist < -depth[i])x[i]=x[i]-normal[i]*(dist+depth[i]);
+        }
+        if(peak<.00005*scale)break;
+    }
+}

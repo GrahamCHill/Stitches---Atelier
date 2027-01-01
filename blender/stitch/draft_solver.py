@@ -74,7 +74,7 @@ def _panel(p,step,slot,rows):
                 l,r = nearest(center-offset),nearest(center+offset)
                 if l!=r:
                     folds.append((l,r,0.))
-    return points,faces,uv,runs,folds,stiffness
+    return points,faces,uv,runs,folds,stiffness,np.asarray(coords,dtype=float)
 
 
 def build(data, step, panel_ids=None, cache=None):
@@ -89,7 +89,7 @@ def build(data, step, panel_ids=None, cache=None):
             if slot not in cache or cache[slot][0]!=key:
                 cache[slot]=(key,_panel(p,step,slot,rows))
             geom=cache[slot][1]
-        verts,tris,tex,paths,creases,springs=geom
+        verts,tris,tex,paths,creases,springs,_=geom
         base=len(points)
         if panel_ids is not None:panel_ids.extend([slot]*len(verts))
         points.extend(verts)
@@ -176,6 +176,27 @@ class Cloth:
         self.targets = self.x.copy()
 
     def follow(self,body):
+        # Keep a fast knee from crossing the hem in one animation tick.
+        # Interpolate only the collider, with all contacts solved on each step.
+        if (hasattr(self,'relax_faces') and self.collider.faces==body.faces
+                and self.collider.xyz.shape==body.xyz.shape):
+            from copy import copy
+            start=self.collider.xyz
+            travel=body.xyz-start
+            z=(start[:,2]-self.origin.z)/self.scale
+            near=(z>-.68)&(z<.15)
+            if near.any():
+                distance=np.linalg.norm(travel[near],axis=1).max()
+                steps=min(8,int(np.ceil(distance/(.038*self.scale))))
+                for i in range(1,steps):
+                    midway=copy(body)
+                    midway.xyz=start+travel*(i/steps)
+                    midway._points=midway._tree=midway._tri_tree=None
+                    self._transport(midway)
+                    self.advance()
+        self._transport(body)
+
+    def _transport(self,body):
         if self.collider and self.collider.faces == body.faces and len(self.collider.xyz)==len(body.xyz):
             if self.binding is None:
                 self.binding = self.collider.bind(self.x,self.origin)
@@ -210,7 +231,10 @@ class Cloth:
                 self.groups and self.faces and x.flags.c_contiguous and x.dtype==np.float64):
             from .preview import Preview,lib
             if lib:
-                if not hasattr(self,'preview'):self.preview=Preview(self)
+                # Rebuild contact trees when switching from initial drape
+                # to welded, whole-garment strain projection.
+                if not hasattr(self,'preview') or self.preview.dynamic!=getattr(self,'dynamic_relax',False):
+                    self.preview=Preview(self)
                 self.preview.solve(self)
                 self.accelerated=True
                 return x
@@ -248,6 +272,9 @@ class Cloth:
         if self.collider and hasattr(self.collider,"resolve_faces"):
             if self.weld:
                 surface = self.weld.reduce(x)
+                if hasattr(self,"relax_faces"):
+                    from .relax import limit
+                    limit(self,surface)
                 self.collider.resolve_faces(surface,self.weld.faces,self.origin)
                 self.weld.relax_contacts(surface,self.collider,self.origin)
                 x[:] = surface[self.weld.index]

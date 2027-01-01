@@ -20,7 +20,9 @@ In **Preset blocks**, choose **Hoodie**, select the avatar and click **Draft for
 
 [Follow the recording](tutorials/08-live-cut.md) · [Pair custom seams](tutorials/09-seams.md) · [Draw from scratch](tutorials/04-patterns.md) · [Sew a hoodie from eight planes](tutorials/12-stitch-planes.md#sew-an-eight-panel-hoodie-from-scratch) · [Watch the GIF](docs/media/hoodie-planes.gif)
 
-**Try a diagonal wrap.** [Walk and run with a tensioned obi](docs/media/kimono-motion.gif) · [Draft the four panels](docs/media/kimono-wrap.gif) · [Sculpt, walk and run](docs/media/kimono-physics.gif) · [Sculpt the live kimono](tutorials/13-kimono-wrap.md#sculpt-the-live-garment)
+Press **H** in the studio to [see fabric stretch on the garment and flat pattern](tutorials/14-stretch-map.md). **Shift H** changes the colour scale. **Q** [relaxes a tight pattern](tutorials/15-pattern-relaxation.md).
+
+**Try a diagonal wrap.** [Watch the walk-to-run stretch comparison](docs/media/kimono-transition.gif) · [Compare shoulder stretch before and after automatic fitting](docs/media/kimono-relax.gif) · [Walk and run with a tensioned obi](docs/media/kimono-motion.gif) · [Draft the four panels](docs/media/kimono-wrap.gif) · [Sculpt, walk and run](docs/media/kimono-physics.gif) · [Sculpt the live kimono](tutorials/13-kimono-wrap.md#sculpt-the-live-garment)
 
 <details>
 <summary>Watch the dress and jacket workflows</summary>

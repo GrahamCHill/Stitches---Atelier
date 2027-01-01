@@ -9,6 +9,7 @@ import gpu
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector, Quaternion
 from .contact import Body
+from . import strain
 from bpy_extras import view3d_utils as view
 from .draft_solver import build, curve, Cloth
 
@@ -45,6 +46,8 @@ class STITCH_OT_studio(bpy.types.Operator):
                       self.rv.view_distance,self.rv.view_perspective,sp.shading.color_type)
         body = ctx.scene.stitch.body
         self.panel_cache={}
+        self.show_strain=False
+        self.strain_limit=.10
         self.overlay_cache=None
         imported=None
         if self.block=="PLANES":
@@ -135,6 +138,8 @@ class STITCH_OT_studio(bpy.types.Operator):
                 if self.data.get("cut") and self.tree:
                     from .block_finish import finish
                     self.fit_block()
+                    if self.block=="KIMONO":
+                        self.relax_pattern(automatic=True)
                     if self.block!="FREE" and self.data["cut"]!="KIMONO":
                         finish(self.obj,self.data)
                     sp.shading.color_type='MATERIAL' if self.data['cut']=='KIMONO' else 'TEXTURE'
@@ -154,6 +159,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         if imported:
             for o in sources:o.hide_set(True)
         self.handle = bpy.types.SpaceView3D.draw_handler_add(self.paint,(),'WINDOW','POST_PIXEL')
+        self.strain_handle=bpy.types.SpaceView3D.draw_handler_add(self.draw_strain,(),'WINDOW','POST_VIEW')
         self.next_tick=0.
         self.timer = ctx.window_manager.event_timer_add(1/120,window=ctx.window)
         ctx.window_manager.modal_handler_add(self)
@@ -190,6 +196,35 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.update_surface()
         self.note="1-6 toggle buttons   /   K keys selection" if self.control and self.control.startswith("Button ") else "Block fitted   /   A animates"
 
+    def relax_pattern(self,automatic=False):
+        from .relax import propose
+        if self.obj.get("atelier_live_sculpt"):
+            raise ValueError("Relax before sculpting to keep the original topology")
+        try:
+            revised=propose(self.data,self.sim)
+        except ValueError:
+            if automatic:return
+            raise
+        original=self.data
+        self.save()
+        try:
+            self.data=revised
+            self.first=self.drag=self.grab=None
+            self.rebuild()
+            if revised.get("cut") and self.tree:
+                self.fit_block()
+            elif self.sim.links:
+                self.play=True
+        except ValueError:
+            self.data=original
+            self.history.pop()
+            self.rebuild()
+            if original.get("cut") and self.tree:self.fit_block()
+            raise
+        if not automatic:
+            self.show_strain=True
+            self.note="Relaxed pattern   /   U undo   /   H stretch map"
+
     def read_control(self):
         if self.control:
             value=min(1.,max(0.,float(self.obj[self.control])))
@@ -213,6 +248,8 @@ class STITCH_OT_studio(bpy.types.Operator):
         self.control=None
         panel_ids = []
         geom = build(self.data,self.step,panel_ids,cache=self.panel_cache)
+        self.panel_ids=panel_ids
+        self.flat=None
         mesh = self.obj.data
         mesh.clear_geometry()
         mesh.from_pydata(geom[0],geom[-1],geom[1])
@@ -426,6 +463,14 @@ class STITCH_OT_studio(bpy.types.Operator):
         p = (self.mouse-self.project((0,0),self.slot))/self.scale
         return [round(c,3) for c in p]
 
+    def strain_ready(self):
+        return (self.show_strain and self.sim and self.sim.faces and self.sim.groups
+                and len(self.sim.x)==len(self.panel_ids))
+
+    def draw_strain(self):
+        if bpy.context.area==self.area and self.strain_ready():
+            strain.surface(self)
+
     def paint(self):
         if bpy.context.area!=self.area:
             return
@@ -438,7 +483,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         shader = gpu.shader.from_builtin('UNIFORM_COLOR')
         # Playback changes the mesh every tick, but not the pattern board.
         # Keep GPU batches local to the modal view and drop them on edits.
-        cacheable=(self.play and self.tool in TOOLS and not self.pending and
+        cacheable=(not self.show_strain and self.play and self.tool in TOOLS and not self.pending and
                    self.first is None and not self.control)
         key=(w,h,self.tool,self.slot,self.zoom,self.note,self.mirror)
         def submit(batch,color):
@@ -487,6 +532,11 @@ class STITCH_OT_studio(bpy.types.Operator):
                     grid_line((x,cy-self.row_h*.46),(x,cy+self.row_h*.46),(.07,.1,.12,1) if not i else (.04,.065,.085,1))
         for color,vertices in lines.items():
             batch('LINES',vertices,color)
+        if self.strain_ready():
+            if self.flat is None:
+                import numpy as np
+                self.flat=np.concatenate([self.panel_cache[i][1][-1] for i in range(len(self.data['pieces']))])
+            strain.pattern(self,box,label)
         for s in range(count):
             cx,cy=self.project((0,0),s)
             title = "NEW" if s>=len(self.data["pieces"]) else ("SIDE" if self.data["pieces"][s].get("side_plane") else "FLAT")
@@ -571,11 +621,11 @@ class STITCH_OT_studio(bpy.types.Operator):
             label(14,76,f"G  Grain {p['angle']}°     W  Warp {p['warp']:.2f}     E  Weft {p['weft']:.2f}     D  Depth {p['depth']*100:.0f} cm",MUTED)
         label(14,51,self.note[:70],COLORS[1],12)
         label(14,19,"Space   "+("Pause" if self.play else "Simulate")+"      J   Join     R   Reset     U   Undo      Esc   Finish")
-        box(w+14,h-48,188,33,bg)
+        box(w+14,h-48,334,33,bg)
         if self.control:
             box(w+14,h-94,310,38,bg)
             label(w+23,h-81,f"{self.control}   {self.obj[self.control]:.0%}    ← / →     K key",WHITE)
-        label(w+25,h-37,"3D    /    "+("LIVE CLOTH" if self.play or self.animate or getattr(self,"stepping",False) else "ARRANGEMENT"),COLORS[0])
+        label(w+25,h-37,"3D    /    "+("LIVE CLOTH" if self.play or self.animate or getattr(self,"stepping",False) else "ARRANGEMENT")+"    H  Stretch   Q  Relax",COLORS[0])
 
         self.overlay_cache=(key,commands) if cacheable else None
 
@@ -769,6 +819,15 @@ class STITCH_OT_studio(bpy.types.Operator):
         if key=='ESC':
             self.cancel(ctx)
             return {'FINISHED'}
+        if key=='Q' and self.sim:
+            self.relax_pattern()
+            return {'RUNNING_MODAL'}
+        if key=='H':
+            if event.shift:
+                self.strain_limit={.05:.10,.10:.20,.20:.50,.50:1.,1.:.05}[self.strain_limit]
+            self.show_strain=event.shift or not self.show_strain
+            self.overlay_cache=None
+            return {'RUNNING_MODAL'}
         numbers=("ONE","TWO","THREE","FOUR","FIVE","SIX")
         if self.control and self.control.startswith("Button ") and key in numbers:
             self.control="Button "+str(numbers.index(key)+1)
@@ -918,6 +977,7 @@ class STITCH_OT_studio(bpy.types.Operator):
         if self.handle is None:
             return
         bpy.types.SpaceView3D.draw_handler_remove(self.handle,'WINDOW')
+        bpy.types.SpaceView3D.draw_handler_remove(self.strain_handle,'WINDOW')
         self.handle = None
         self.overlay_cache=None
         ctx.window_manager.event_timer_remove(self.timer)

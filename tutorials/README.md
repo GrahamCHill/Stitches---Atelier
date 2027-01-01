@@ -17,3 +17,5 @@ Install the [Blender extension](../README.md#start-in-blender), open the 3D View
 | Intermediate | [11 · Cushions and throws](11-cushions.md) | A closed pressure shell and a loose seat covering |
 | Beginner | [12 · Stitch planes](12-stitch-planes.md) | Two planar meshes joined in the custom view |
 | Intermediate | [13 · Diagonal kimono wrap](13-kimono-wrap.md) | A folded collar, tensioned obi, motion audit and sculpting workflow |
+| Intermediate | [14 · Find a tight shoulder](14-stretch-map.md) | A live stretch map and a marked pattern edge to adjust |
+| Intermediate | [15 · Relax a tight pattern](15-pattern-relaxation.md) | An adjusted cut and a before-and-after motion test |

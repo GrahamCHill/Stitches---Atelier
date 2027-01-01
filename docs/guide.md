@@ -128,6 +128,12 @@ To repeat the longer motion test from the repository root, run the command below
 blender -b --factory-startup --python-exit-code 1 -P blender/tests/test_live_walk.py -- 0
 ```
 
+#### Inspect fabric stretch
+
+New kimono fits automatically relax tight shoulders. Press **Q** on a settled pattern to apply one relaxation pass before sculpting or painting controls. [Compare the cuts and check the fit](../tutorials/15-pattern-relaxation.md).
+
+Press **H** in the live studio to compare stretch on the moving garment and its flat panels. The white marker locates the most stretched edge. **Shift H** changes the scale. [Read the legend and adjust a shoulder](../tutorials/14-stretch-map.md).
+
 #### Fit and sculpt a live kimono
 
 Choose **Fit a live block → Kimono + obi** with the avatar in its rest pose. Press **A** to animate. Use **S** in the studio to sculpt the cloth. The edits change spring rest lengths, preferred curvature and body clearance. [Watch the three-view simulation](media/kimono-physics.gif). Use **Esc → Sculpt live garment** for native brushes on the original object, then **Save live sculpt**. Choose **Sculpt garment copy** for a separate static sculpt with face sets. [Sculpt controls and limits](../tutorials/13-kimono-wrap.md#sculpt-the-live-garment). [Follow the fitting lesson and review the motion test](../tutorials/13-kimono-wrap.md).

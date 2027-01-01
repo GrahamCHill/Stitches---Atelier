@@ -26,6 +26,38 @@ shape.set_shape(sheet,base,np.zeros_like(delta))
 assert not np.any(shape.margin) and np.allclose(sheet.x,base)
 assert all(np.allclose(group[3],rest) for group,rest in zip(sheet.groups,shape.rest))
 
+# Structural stretch excludes the zero-length seams and hinge springs.
+from stitch.strain import measure, colors, PALETTE
+ids = []
+cache = {}
+sample = Cloth(build(data,.025,ids,cache),None,(0,0,0))
+assert cache[0][1][-1].shape==(ids.count(0),2)
+sample.x[np.array(ids)==1]*=1.10
+sample.x[np.array(ids)==0]*=.95
+values,slot,peak,_ = measure(sample,ids)
+assert slot==1 and np.isclose(peak,.10)
+assert np.allclose(values,np.where(np.array(ids)==1,.10,-.05))
+assert np.allclose(colors(np.array([-.3,0,.05,.22]),.10),PALETTE)
+from stitch.relax import propose
+import copy
+# Two independent pieces, one stretched and the other compressed.
+design = dict(copy.deepcopy(data),spacing=.025)
+design['pieces']=[copy.deepcopy(p) for p in data['pieces']]
+relaxed=propose(design,sample)
+assert relaxed['pieces'][0]==design['pieces'][0]
+before=np.asarray(design['pieces'][1]['points'])
+after=np.asarray(relaxed['pieces'][1]['points'])
+assert np.allclose(after,before*1.045)
+assert np.allclose(relaxed['pieces'][1]['handles']['2'],[0,.18*1.045])
+assert 'relaxed' not in design
+assert build(relaxed,.025)[-1]
+try:
+    propose(relaxed,sample)
+    raise AssertionError('Relaxation should not accumulate')
+except ValueError:pass
+sample.groups[0][3][:]*=1.10
+assert measure(sample,ids)[2]<1e-8
+
 piece["angle"] = 90
 rotated = build(data,.025)
 assert rotated[3]!=geom[3]
@@ -307,6 +339,33 @@ if lib:
     fast.advance()
     assert fast.accelerated and np.isfinite(fast.x).all()
     assert all(np.array_equal(fast.x[i],fast.x[j]) for i,j in fast.links)
+    # Switching out of the settling phase rebuilds the collision trees.
+    assert hasattr(lib,'preview_stretch')
+    fast.scale=1.
+    fast.dynamic_relax=True
+    old_preview=fast.preview
+    fast.x[:]*=1.8
+    fast.old[:]=fast.x
+    a,b,_,rest,*_=fast.groups[0]
+    def extension():
+        return np.percentile(np.linalg.norm(fast.x[a]-fast.x[b],axis=1)/rest,95)
+    initial=extension()
+    fast.advance()
+    assert fast.preview is not old_preview and fast.preview.dynamic
+    print("95th percentile length ratio",initial,extension())
+    assert fast.accelerated and extension()<initial
+    assert all(np.array_equal(fast.x[i],fast.x[j]) for i,j in fast.links)
+    # Single spring with a pinned end, far from the avatar. Check the
+    # maximum directly without the separate sewing and fold constraints.
+    from stitch.preview import packed,ptr
+    line=np.array([[0.,0.,0.],[1.8,0.,0.]])
+    edge=packed([[0,1]])
+    mapping=packed([0,1])
+    freedom=np.array([0.,1.])
+    params=np.array([[1.,1.]])
+    lib.preview_stretch(fast.preview.handle,2,ptr(line),1,ptr(edge),ptr(params),
+                        ptr(mapping),ptr(freedom),1.,52,.14,.19)
+    assert not line[0].any() and 1.14<=line[1,0]<=1.19
     print('Native preview contact and animated seams passed')
 # A closed obi couples moving cloth particles, never fixed targets.
 from stitch.kimono import draft as kimono_draft, grip
@@ -324,6 +383,15 @@ for tension in (0.,1.):
     wrap.advance()
     if tension==0:loose=wrap.x.copy()
     else:assert not np.allclose(loose,wrap.x)
+probe=Cloth(geometry,None,(0,0,0))
+probe.x[:,2]*=1.5
+revised=propose(pattern,probe)
+for i,(old,new) in enumerate(zip(pattern["pieces"],revised["pieces"])):
+    step=-1 if i<2 else 1
+    a,b=old['points'][::step],new['points'][::step]
+    assert a[0]==b[0] and a[-1]==b[-1] and b[4][1]>a[4][1]
+    assert b[1][0]==a[1][0] and b[1][1]>a[1][1]
+assert build(revised,revised['spacing'])[-1]
 print("Kimono tension and unpinned grip passed")
 # Exercise Blender attribute storage and the exact surface map used by playback.
 from stitch.live_sculpt import Layer,coordinates,original
